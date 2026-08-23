@@ -4,16 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rumo CRM — Аналитика</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/offline.css">
 <link rel="stylesheet" href="../assets/css/theme.css">
 </head>
 <body>
 <div class="rumo-crm" id="crmShell"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="../assets/js/offline.js"></script>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
 <script>
@@ -32,25 +29,8 @@
       <canvas id="revChart" height="90"></canvas>
     </div>`;
 
-  new Chart(document.getElementById('revChart'), {
-    type: 'bar',
-    data: {
-      labels: A.months,
-      datasets: [{
-        data: A.revenue,
-        backgroundColor: A.months.map((_,i)=> i === A.months.length-1 ? '#2454FF' : 'rgba(36,84,255,.25)'),
-        borderRadius: 8,
-        maxBarThickness: 46
-      }]
-    },
-    options: {
-      plugins: { legend: { display:false }, tooltip: { callbacks: { label: (c)=> c.parsed.y.toLocaleString('ru-RU') + ' ₽' } } },
-      scales: {
-        y: { ticks: { callback:(v)=> (v/1000)+'к' }, grid:{ color:'#E4E7EC' } },
-        x: { grid: { display:false } }
-      }
-    }
-  });
+  const max = Math.max(...A.revenue);
+  document.getElementById('revChart').outerHTML = `<div class="rumo-bars" style="height:210px;display:flex;align-items:flex-end;gap:14px;padding:18px 12px 0;border-bottom:1px solid var(--rumo-line)">${A.revenue.map((value,i)=>`<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px"><span class="text-secondary" style="font-size:10px">${Math.round(value/1000)}к</span><div title="${value.toLocaleString('ru-RU')} ₽" style="width:min(46px,100%);height:${Math.max(8,value/max*150)}px;border-radius:8px 8px 2px 2px;background:${i===A.revenue.length-1?'var(--rumo-primary)':'rgba(36,84,255,.25)'}"></div><span class="text-secondary" style="font-size:11px">${A.months[i]}</span></div>`).join('')}</div>`;
 </script>
 </body>
 </html>

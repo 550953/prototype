@@ -99,7 +99,8 @@ function rumoToggleSidebar(){
    ========================================================== */
 const CRM_NAV = [
   { group:'Обзор', items:[
-    { key:'dashboard', href:'dashboard.html', icon:'ti-layout-dashboard', label:'Сегодня' }
+    { key:'dashboard', href:'dashboard.html', icon:'ti-layout-dashboard', label:'Сегодня' },
+    { key:'workboard', href:'workboard.html', icon:'ti-clipboard-list', label:'Рабочий стол' }
   ]},
   { group:'База', items:[
     { key:'clients', href:'clients.html', icon:'ti-users', label:'Клиенты' },

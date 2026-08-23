@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo CRM — Клиенты</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body>
+<div class="rumo-crm" id="crmShell"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  renderCrmShell('clients', 'Клиенты', Object.keys(RUMO_DATA.users).length + ' клиента в базе');
+  mountClientProfileModal();
+
+  const TONE = { 'Постоянный':'ok', 'Новый':'info', 'Давно не был':'attention' };
+  const rows = Object.values(RUMO_DATA.users).map(u => {
+    const cars = u.cars.map(id => RUMO_DATA.cars[id].make + ' ' + RUMO_DATA.cars[id].model).join(', ');
+    return `<tr class="clickable" onclick="openClientProfile('${u.id}')">
+      <td class="fw-medium">${u.name}</td>
+      <td class="text-secondary">${u.phone}</td>
+      <td class="text-secondary">${cars}</td>
+      <td><span class="rumo-pill bg-tone-${TONE[u.segment]} text-tone-${TONE[u.segment]}"><span class="dot"></span>${u.segment}</span></td>
+      <td class="text-secondary">${u.lastVisit}</td>
+      <td class="text-end fw-medium">${u.ltv}</td>
+      <td class="text-end"><i class="ti ti-chevron-right text-secondary"></i></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('crmContent').innerHTML = `
+    <div class="rumo-card">
+      <div class="card-header">Все клиенты</div>
+      <div class="table-responsive">
+        <table class="table rumo-table mb-0">
+          <thead><tr><th>Имя</th><th>Телефон</th><th>Автомобили</th><th>Сегмент</th><th>Последний визит</th><th class="text-end">LTV</th><th></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+</script>
+</body>
+</html>

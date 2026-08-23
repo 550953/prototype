@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo CRM — Записи</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body>
+<div class="rumo-crm" id="crmShell"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  renderCrmShell('appointments', 'Записи', 'на сегодня, 18 августа 2026');
+  mountClientProfileModal();
+
+  const rows = RUMO_DATA.appointments.map(a => {
+    const c = RUMO_DATA.cars[a.car], u = RUMO_DATA.users[a.client];
+    return `<tr class="clickable" onclick="openClientProfile('${a.client}')">
+      <td class="fw-medium">${a.time}</td>
+      <td>${u.name}</td>
+      <td class="text-secondary">${c.make} ${c.model} · ${rumoPlate(c.plate,{ghost:true})}</td>
+      <td class="text-secondary">${a.reason}</td>
+      <td><span class="rumo-pill bg-tone-info text-tone-info"><span class="dot"></span>Запись</span></td>
+      <td class="text-end"><i class="ti ti-chevron-right text-secondary"></i></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('crmContent').innerHTML = `
+    <div class="rumo-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Все записи</span>
+        <button class="btn btn-sm text-white" style="background:var(--rumo-primary);border-radius:8px;"><i class="ti ti-plus"></i> Новая запись</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table rumo-table mb-0">
+          <thead><tr><th>Время</th><th>Клиент</th><th>Автомобиль</th><th>Причина</th><th>Статус</th><th></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+</script>
+</body>
+</html>

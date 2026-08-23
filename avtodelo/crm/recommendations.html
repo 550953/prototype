@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo CRM — Рекомендации</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body>
+<div class="rumo-crm" id="crmShell"></div>
+
+<div class="modal rumo-modal fade" id="modalRecDetail" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Рекомендации</span><span class="sep">/</span><span id="rdCrumb">—</span></div>
+          <h4 class="modal-title mb-0" id="rdTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3" id="rdPill"></div>
+        <p class="text-secondary" id="rdDesc" style="font-size:14px;"></p>
+        <div class="row g-2 text-secondary" style="font-size:13px;">
+          <div class="col-6" id="rdBy"></div><div class="col-6" id="rdByKm"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" style="border:1px solid var(--rumo-line);border-radius:10px;" id="rdOwnerBtn">Карточка клиента</button>
+        <button class="btn text-white" style="background:var(--rumo-primary);" id="rdContactBtn"><i class="ti ti-send"></i> Связаться с клиентом</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  renderCrmShell('recommendations', 'Рекомендации', Object.keys(RUMO_DATA.recommendations).length + ' активных карточек');
+  mountClientProfileModal();
+
+  const STATUSES = [
+    { key:'all', label:'Все' }, { key:'attention', label:'Требует внимания' },
+    { key:'soon', label:'Рекомендуется' }, { key:'info', label:'Информация' }
+  ];
+
+  function draw(filter){
+    const list = Object.values(RUMO_DATA.recommendations).filter(r => filter==='all' || r.status===filter);
+    const rows = list.map(r => {
+      const c = RUMO_DATA.cars[r.car], u = RUMO_DATA.users[c.owner];
+      return `<tr class="clickable" onclick="openRec('${r.id}')">
+        <td class="fw-medium">${r.title}</td>
+        <td class="text-secondary">${c.make} ${c.model}</td>
+        <td class="text-secondary">${u.name}</td>
+        <td>${rumoPill(r.status, r.label)}</td>
+        <td class="text-secondary">${r.sent ? (r.confirmed ? 'Подтверждена' : 'Ожидает подтверждения') : 'Черновик'}</td>
+        <td class="text-end"><i class="ti ti-chevron-right text-secondary"></i></td>
+      </tr>`;
+    }).join('');
+    document.getElementById('recTable').innerHTML = rows || '<tr><td colspan="6" class="text-secondary text-center py-4">Нет рекомендаций с этим статусом</td></tr>';
+  }
+
+  document.getElementById('crmContent').innerHTML = `
+    <div class="d-flex gap-2 mb-3" id="statusFilters"></div>
+    <div class="rumo-card">
+      <div class="table-responsive">
+        <table class="table rumo-table mb-0">
+          <thead><tr><th>Рекомендация</th><th>Авто</th><th>Клиент</th><th>Статус</th><th>Передача</th><th></th></tr></thead>
+          <tbody id="recTable"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const filterWrap = document.getElementById('statusFilters');
+  STATUSES.forEach((s,i) => {
+    const b = document.createElement('button');
+    b.className = 'btn btn-sm' + (i===0 ? '' : '');
+    b.style.cssText = 'border:1px solid var(--rumo-line);border-radius:20px;';
+    b.textContent = s.label;
+    b.onclick = () => {
+      [...filterWrap.children].forEach(x => { x.style.background=''; x.style.color=''; });
+      b.style.background = 'var(--rumo-ink)'; b.style.color = '#fff';
+      draw(s.key);
+    };
+    filterWrap.appendChild(b);
+  });
+  filterWrap.firstChild.click();
+
+  function openRec(id){
+    const r = RUMO_DATA.recommendations[id];
+    const c = RUMO_DATA.cars[r.car], u = RUMO_DATA.users[c.owner];
+    document.getElementById('rdTitle').textContent = r.title;
+    document.getElementById('rdCrumb').textContent = c.make + ' ' + c.model;
+    document.getElementById('rdPill').innerHTML = rumoPill(r.status, r.label);
+    document.getElementById('rdDesc').textContent = r.desc;
+    document.getElementById('rdBy').innerHTML = r.byDate ? `<i class="ti ti-calendar"></i> до ${r.byDate}` : '';
+    document.getElementById('rdByKm').innerHTML = r.byKm ? `<i class="ti ti-gauge"></i> до ${r.byKm.toLocaleString('ru-RU')} км` : '';
+    document.getElementById('rdOwnerBtn').onclick = () => { bootstrap.Modal.getInstance(document.getElementById('modalRecDetail')).hide(); openClientProfile(c.owner); };
+    document.getElementById('rdContactBtn').onclick = () => { bootstrap.Modal.getInstance(document.getElementById('modalRecDetail')).hide(); openClientProfile(c.owner); };
+    RumoStack.open('modalRecDetail');
+  }
+</script>
+</body>
+</html>

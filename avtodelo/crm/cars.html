@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo CRM — Автомобили</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body>
+<div class="rumo-crm" id="crmShell"></div>
+
+<!-- попап карточки авто -->
+<div class="modal rumo-modal fade" id="modalCarCrm" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Автомобили</span><span class="sep">/</span><span id="acCrumb">—</span></div>
+          <h4 class="modal-title mb-0" id="acTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div id="acPlate"></div><div id="acGauge"></div>
+        </div>
+        <div class="fw-semibold mb-2" style="font-size:13px;">История визитов</div>
+        <div id="acHistory" class="mb-3"></div>
+        <div class="fw-semibold mb-2" style="font-size:13px;">Рекомендации</div>
+        <div id="acRecs"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" style="border:1px solid var(--rumo-line);border-radius:10px;" id="acOwnerBtn">Открыть карточку владельца</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  renderCrmShell('cars', 'Автомобили', Object.keys(RUMO_DATA.cars).length + ' автомобиля в базе');
+  mountClientProfileModal();
+
+  const rows = Object.values(RUMO_DATA.cars).map(c => {
+    const u = RUMO_DATA.users[c.owner];
+    return `<tr class="clickable" onclick="openCarCrm('${c.id}')">
+      <td class="fw-medium">${c.make} ${c.model}</td>
+      <td>${rumoPlate(c.plate,{ghost:true})}</td>
+      <td class="text-secondary">${u.name}</td>
+      <td class="text-secondary">${c.mileage.toLocaleString('ru-RU')} км</td>
+      <td>${rumoGauge(c.health, 36)}</td>
+      <td>${rumoPill(c.status, c.statusLabel)}</td>
+      <td class="text-end"><i class="ti ti-chevron-right text-secondary"></i></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('crmContent').innerHTML = `
+    <div class="rumo-card">
+      <div class="card-header">Все автомобили</div>
+      <div class="table-responsive">
+        <table class="table rumo-table mb-0">
+          <thead><tr><th>Модель</th><th>Госномер</th><th>Владелец</th><th>Пробег</th><th>Здоровье</th><th>Статус</th><th></th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  function openCarCrm(id){
+    const c = RUMO_DATA.cars[id];
+    document.getElementById('acTitle').textContent = c.make + ' ' + c.model;
+    document.getElementById('acCrumb').textContent = c.make + ' ' + c.model;
+    document.getElementById('acPlate').innerHTML = rumoPlate(c.plate, {size:'lg'});
+    document.getElementById('acGauge').innerHTML = rumoGauge(c.health, 56);
+    const visits = Object.values(RUMO_DATA.visits).filter(v => v.car === id && v.total !== undefined);
+    document.getElementById('acHistory').innerHTML = visits.length ? visits.map(v => `
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom clickable-row" style="cursor:pointer;" onclick="openOrderDetail('${v.id}')">
+        <div><div style="font-size:13.5px;">${v.date} · ${v.reason}</div><div class="text-secondary" style="font-size:11.5px;">${rumoPlate('№ '+v.order,{ghost:true})}</div></div>
+        <div class="fw-medium">${rumoMoney(v.total)}</div>
+      </div>`).join('') : '<div class="text-secondary">Визитов пока нет</div>';
+    const recs = Object.values(RUMO_DATA.recommendations).filter(r => r.car === id);
+    document.getElementById('acRecs').innerHTML = recs.length ? recs.map(r => `
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <span style="font-size:13.5px;">${r.title}</span>${rumoPill(r.status, r.label)}
+      </div>`).join('') : '<div class="text-secondary">Рекомендаций нет</div>';
+    document.getElementById('acOwnerBtn').onclick = () => { bootstrap.Modal.getInstance(document.getElementById('modalCarCrm')).hide(); openClientProfile(c.owner); };
+    RumoStack.open('modalCarCrm');
+  }
+</script>
+</body>
+</html>

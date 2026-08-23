@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo CRM — Сегодня</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body>
+
+<div class="rumo-crm" id="crmShell"></div>
+
+<!-- LEVEL 1: попап по KPI-плашке -->
+<div class="modal rumo-modal fade" id="modalKpi" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Сегодня</span><span class="sep">/</span><span id="kpiCrumb">—</span></div>
+          <h4 class="modal-title mb-0" id="kpiTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="kpiBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  renderCrmShell('dashboard', 'Сегодня', '18 августа 2026 · вторник');
+  mountClientProfileModal();
+
+  const D = RUMO_DATA.dashboardToday;
+  const KPIS = [
+    { key:'attention', num:D.attention, label:'Клиентов требуют внимания', tone:'attention' },
+    { key:'matching',  num:D.matching,  label:'Клиента — подходит',       tone:'info' },
+    { key:'unfulfilled', num:D.unfulfilled, label:'Невыполненные рекомендации', tone:'soon' },
+    { key:'longGone',  num:D.longGone,  label:'Клиента давно не были',    tone:'attention' },
+    { key:'newAppointments', num:D.newAppointments, label:'Новая заявка на запись', tone:'info' },
+    { key:'newDiagnostics', num:D.newDiagnostics, label:'Новые результаты диагностики', tone:'soon' }
+  ];
+
+  const content = document.getElementById('crmContent');
+
+  // --- KPI row ---
+  const kpiRow = document.createElement('div');
+  kpiRow.className = 'row g-3 mb-4';
+  kpiRow.innerHTML = KPIS.map(k => `
+    <div class="col-6 col-md-4 col-xl-2">
+      <button class="kpi-card" onclick="openKpi('${k.key}')">
+        <div class="num text-tone-${k.tone}">${k.num}</div>
+        <div class="lbl">${k.label}</div>
+      </button>
+    </div>`).join('');
+  content.appendChild(kpiRow);
+
+  // --- three columns: appointments / diagnostics / recommendations ---
+  const cols = document.createElement('div');
+  cols.className = 'row g-3';
+
+  const appts = RUMO_DATA.appointments.map(a => {
+    const c = RUMO_DATA.cars[a.car], u = RUMO_DATA.users[a.client];
+    return `<tr class="clickable" onclick="openClientProfile('${a.client}')">
+      <td class="fw-medium">${a.time.split('· ')[1]}</td><td>${u.name.split(' ')[0]} ${u.name.split(' ')[1][0]}.</td>
+      <td class="text-secondary">${c.make} ${c.model}</td><td class="text-secondary">${a.reason}</td>
+    </tr>`;
+  }).join('');
+
+  const newDiag = Object.values(RUMO_DATA.recommendations).slice(0,3).map(r => {
+    const c = RUMO_DATA.cars[r.car];
+    return `<tr class="clickable" onclick="openClientProfile('${c.owner}')">
+      <td>${c.make} ${c.model}</td><td class="text-secondary">${r.node}</td><td class="text-end">${rumoPill(r.status, r.label)}</td>
+    </tr>`;
+  }).join('');
+
+  const unf = Object.values(RUMO_DATA.recommendations).filter(r => !r.confirmed).map(r => {
+    const c = RUMO_DATA.cars[r.car];
+    return `<tr class="clickable" onclick="openClientProfile('${c.owner}')">
+      <td>${RUMO_DATA.users[c.owner].name.split(' ')[0]} ${RUMO_DATA.users[c.owner].name.split(' ')[1][0]}.</td>
+      <td class="text-secondary">${r.title}</td><td class="text-end">${rumoPill(r.status, r.label)}</td>
+    </tr>`;
+  }).join('');
+
+  cols.innerHTML = `
+    <div class="col-lg-4">
+      <div class="rumo-card">
+        <div class="card-header d-flex justify-content-between align-items-center"><span>Записи на сегодня</span><a href="appointments.html" class="text-secondary" style="font-size:12px;">все записи →</a></div>
+        <div class="table-responsive"><table class="table rumo-table mb-0"><thead><tr><th>Время</th><th>Клиент</th><th>Авто</th><th>Причина</th></tr></thead><tbody>${appts}</tbody></table></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="rumo-card">
+        <div class="card-header d-flex justify-content-between align-items-center"><span>Новые результаты диагностики</span><a href="recommendations.html" class="text-secondary" style="font-size:12px;">все →</a></div>
+        <div class="table-responsive"><table class="table rumo-table mb-0"><thead><tr><th>Авто</th><th>Узел</th><th></th></tr></thead><tbody>${newDiag}</tbody></table></div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="rumo-card">
+        <div class="card-header d-flex justify-content-between align-items-center"><span>Невыполненные рекомендации</span><a href="recommendations.html" class="text-secondary" style="font-size:12px;">все →</a></div>
+        <div class="table-responsive"><table class="table rumo-table mb-0"><thead><tr><th>Клиент</th><th>Рекомендация</th><th></th></tr></thead><tbody>${unf}</tbody></table></div>
+      </div>
+    </div>`;
+  content.appendChild(cols);
+
+  function openKpi(key){
+    const k = KPIS.find(x => x.key === key);
+    document.getElementById('kpiTitle').textContent = k.label;
+    document.getElementById('kpiCrumb').textContent = k.label;
+
+    let rows = '';
+    if(key === 'attention' || key === 'longGone'){
+      const flt = Object.values(RUMO_DATA.users).filter(u => key==='attention' ? u.segment!=='Давно не был' && u.cars.some(id=>RUMO_DATA.cars[id].status==='attention') : u.segment==='Давно не был');
+      rows = flt.map(u => `<tr class="clickable" onclick="bootstrap.Modal.getInstance(document.getElementById('modalKpi')).hide(); openClientProfile('${u.id}')">
+        <td class="fw-medium">${u.name}</td><td class="text-secondary">${u.phone}</td><td>${u.segment}</td><td class="text-end"><i class="ti ti-chevron-right text-secondary"></i></td>
+      </tr>`).join('');
+      document.getElementById('kpiBody').innerHTML = `<table class="table rumo-table"><thead><tr><th>Клиент</th><th>Телефон</th><th>Сегмент</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="text-secondary" style="font-size:12px;">В демо-базе показаны все доступные записи по этому критерию — в проде здесь будет полный список из ${k.num}.</div>`;
+    } else if(key === 'unfulfilled' || key === 'newDiagnostics'){
+      const flt = key==='unfulfilled' ? Object.values(RUMO_DATA.recommendations).filter(r=>!r.confirmed) : Object.values(RUMO_DATA.recommendations);
+      rows = flt.map(r => { const c = RUMO_DATA.cars[r.car];
+        return `<tr class="clickable" onclick="bootstrap.Modal.getInstance(document.getElementById('modalKpi')).hide(); openClientProfile('${c.owner}')">
+          <td>${c.make} ${c.model}</td><td class="text-secondary">${r.title}</td><td class="text-end">${rumoPill(r.status,r.label)}</td>
+        </tr>`; }).join('');
+      document.getElementById('kpiBody').innerHTML = `<table class="table rumo-table"><thead><tr><th>Авто</th><th>Рекомендация</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    } else if(key === 'newAppointments'){
+      rows = RUMO_DATA.appointments.map(a => { const c = RUMO_DATA.cars[a.car], u = RUMO_DATA.users[a.client];
+        return `<tr class="clickable" onclick="bootstrap.Modal.getInstance(document.getElementById('modalKpi')).hide(); openClientProfile('${a.client}')">
+          <td>${a.time}</td><td>${u.name}</td><td class="text-secondary">${c.make} ${c.model}</td><td class="text-end">${a.reason}</td>
+        </tr>`; }).join('');
+      document.getElementById('kpiBody').innerHTML = `<table class="table rumo-table"><thead><tr><th>Время</th><th>Клиент</th><th>Авто</th><th>Причина</th></tr></thead><tbody>${rows}</tbody></table>`;
+    } else {
+      document.getElementById('kpiBody').innerHTML = `<div class="text-secondary">Сегмент «подходящих» клиентов формируется по правилам аналитики (пример метрики для демо).</div>`;
+    }
+    RumoStack.open('modalKpi');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo — История</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body class="rumo-blueprint">
+
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="phone-screen">
+      <div class="phone-status"><span data-rumo-clock>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-4"></i></span></div>
+
+      <div class="phone-body">
+        <div class="phone-topbar">
+          <a href="home.html"><i class="ti ti-arrow-left"></i></a>
+          <div class="fw-semibold">История</div>
+        </div>
+
+        <div class="rumo-app-card p-0" id="visitList"></div>
+      </div>
+
+      <div class="phone-tabbar">
+        <a href="home.html"><i class="ti ti-home"></i>Главная</a>
+        <a href="history.html" class="active"><i class="ti ti-history"></i>История</a>
+        <a href="cars.html"><i class="ti ti-car"></i>Автомобили</a>
+        <a href="notifications.html"><i class="ti ti-bell"></i>Уведомления<span class="dot"></span></a>
+        <a href="#"><i class="ti ti-user"></i>Профиль</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL 1: детальный визит -->
+<div class="modal rumo-modal fade" id="modalVisit" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>История</span><span class="sep">/</span><span>Визит</span></div>
+          <h4 class="modal-title mb-0" id="vTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex justify-content-between text-secondary mb-3" style="font-size:13px;">
+          <span id="vMileage"></span><span id="vOrder"></span>
+        </div>
+        <div class="fw-semibold mb-2" style="font-size:13px;">Выполненные работы</div>
+        <div id="vWorks" class="mb-3"></div>
+        <div id="vPartsWrap">
+          <div class="fw-semibold mb-2" style="font-size:13px;">Запчасти</div>
+          <div id="vParts" class="mb-3"></div>
+        </div>
+        <div class="d-flex justify-content-between border-top pt-2 mb-3">
+          <span class="fw-semibold">Итого</span><span class="fw-semibold" id="vTotal"></span>
+        </div>
+        <div id="vMediaBtn"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL 2: медиа визита -->
+<div class="modal rumo-modal fade" id="modalVisitMedia" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>История</span><span class="sep">/</span><span>Визит</span><span class="sep">/</span><span>Медиа</span></div>
+          <h4 class="modal-title mb-0">Фото и видео</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="vMediaGrid"></div>
+      <div class="modal-footer">
+        <button class="btn btn-link text-secondary" onclick="bootstrap.Modal.getInstance(document.getElementById('modalVisitMedia')).hide()"><i class="ti ti-arrow-left"></i> назад к визиту</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const visits = Object.values(RUMO_DATA.visits).filter(v => v.car === 'c1' && v.total !== undefined).sort((a,b)=> b.id.localeCompare(a.id));
+  const list = document.getElementById('visitList');
+  visits.forEach(v=>{
+    const el = document.createElement('div');
+    el.className = 'rumo-list-item';
+    el.onclick = () => openVisit(v.id);
+    el.innerHTML = `
+      <div class="bg-tone-info rounded-3 d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex:0 0 auto;">
+        <i class="ti ti-file-invoice text-tone-info" style="font-size:16px;"></i>
+      </div>
+      <div class="flex-fill">
+        <div style="font-size:13.5px;">${v.date} · ${v.reason}</div>
+        <div class="text-secondary" style="font-size:11.5px;">${v.mileage.toLocaleString('ru-RU')} км</div>
+      </div>
+      <div class="fw-semibold" style="font-size:13.5px;">${rumoMoney(v.total)}</div>`;
+    list.appendChild(el);
+  });
+
+  function openVisit(id){
+    const v = RUMO_DATA.visits[id];
+    document.getElementById('vTitle').textContent = 'Визит от ' + v.date;
+    document.getElementById('vMileage').textContent = 'Пробег ' + v.mileage.toLocaleString('ru-RU') + ' км';
+    document.getElementById('vOrder').innerHTML = rumoPlate('№ ' + v.order, {ghost:true});
+    document.getElementById('vWorks').innerHTML = v.works.map(w=>`<div class="d-flex justify-content-between" style="font-size:13.5px;"><span>${w[0]}</span><span>${rumoMoney(w[1])}</span></div>`).join('');
+    document.getElementById('vPartsWrap').style.display = v.parts.length ? '' : 'none';
+    document.getElementById('vParts').innerHTML = v.parts.map(p=>`<div class="d-flex justify-content-between text-secondary" style="font-size:13.5px;"><span>${p[0]}</span><span>${rumoMoney(p[1])}</span></div>`).join('');
+    document.getElementById('vTotal').textContent = rumoMoney(v.total);
+    document.getElementById('vMediaBtn').innerHTML = v.media.length
+      ? `<button class="btn w-100" style="border:1px solid var(--rumo-line);border-radius:10px;" onclick="openMedia('${id}')"><i class="ti ti-photo"></i> Фото и видео (${v.media.length})</button>`
+      : '';
+    RumoStack.open('modalVisit');
+  }
+  function openMedia(id){
+    const v = RUMO_DATA.visits[id];
+    document.getElementById('vMediaGrid').innerHTML = `<div class="row g-2">` + v.media.map(m=>`
+      <div class="col-6">
+        <div class="ratio ratio-1x1 rounded-3 d-flex align-items-center justify-content-center" style="background:${m.t==='video'?'var(--rumo-ink)':'#dfe3ea'};">
+          ${m.t==='video' ? '<i class="ti ti-player-play text-white" style="font-size:22px;"></i>' : ''}
+        </div>
+        <div class="text-secondary mt-1" style="font-size:11.5px;">${m.label}</div>
+      </div>`).join('') + `</div>`;
+    RumoStack.open('modalVisitMedia');
+  }
+</script>
+</body>
+</html>

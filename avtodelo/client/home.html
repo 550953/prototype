@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo — Главная</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body class="rumo-blueprint">
+
+<div class="container-xl">
+  <div class="d-flex align-items-center gap-2 py-3">
+    <a href="../index.html" class="text-secondary" style="font-size:13px;text-decoration:none;"><i class="ti ti-arrow-left"></i> к списку продуктов</a>
+  </div>
+</div>
+
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="phone-screen">
+
+      <div class="phone-status">
+        <span data-rumo-clock>9:41</span>
+        <span><i class="ti ti-wifi"></i> <i class="ti ti-battery-4"></i></span>
+      </div>
+
+      <div class="phone-body">
+        <div class="phone-topbar">
+          <div class="fw-semibold flex-fill">Мой автомобиль <i class="ti ti-chevron-down text-secondary"></i></div>
+          <a href="notifications.html" class="position-relative">
+            <i class="ti ti-bell" style="font-size:20px;"></i>
+            <span class="dot" style="position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--rumo-red);"></span>
+          </a>
+        </div>
+
+        <!-- карточка авто -->
+        <div class="rumo-app-card mb-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-semibold" style="font-size:16px;">Toyota Camry</div>
+              <div class="mt-2" id="carPlate"></div>
+            </div>
+            <div id="carGauge"></div>
+          </div>
+          <div class="text-secondary mt-3" style="font-size:13px;" id="carMileage"></div>
+        </div>
+
+        <!-- ближайшее ТО -->
+        <div class="rumo-app-card mb-3 d-flex align-items-center gap-3">
+          <div class="bg-tone-soon rounded-3 d-flex align-items-center justify-content-center" style="width:40px;height:40px;flex:0 0 auto;">
+            <i class="ti ti-calendar-time text-tone-soon"></i>
+          </div>
+          <div>
+            <div class="fw-medium" style="font-size:14px;">Ближайшее ТО</div>
+            <div class="text-secondary" style="font-size:12.5px;" id="toInfo"></div>
+          </div>
+        </div>
+
+        <!-- рекомендации -->
+        <div class="d-flex justify-content-between align-items-center mb-2 mt-4">
+          <div class="fw-semibold" style="font-size:14px;">Рекомендации</div>
+          <span class="text-secondary" style="font-size:12px;" id="recCount"></span>
+        </div>
+        <div class="rumo-app-card p-0" id="recList"></div>
+
+        <!-- последний визит -->
+        <div class="d-flex justify-content-between align-items-center mb-2 mt-4">
+          <div class="fw-semibold" style="font-size:14px;">Последний визит</div>
+          <a href="history.html" class="text-secondary" style="font-size:12px;text-decoration:none;">вся история →</a>
+        </div>
+        <div class="rumo-app-card d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div style="font-size:13.5px;">12 августа 2026 · ТО</div>
+            <div class="text-secondary" style="font-size:12px;">Пробег 84 320 км</div>
+          </div>
+          <div class="fw-semibold" style="font-size:14px;">18 450 ₽</div>
+        </div>
+
+        <button class="btn text-white w-100 mb-3" style="background:var(--rumo-primary);border-radius:12px;" data-bs-toggle="modal" data-bs-target="#modalBooking">
+          Записаться в сервис
+        </button>
+      </div>
+
+      <div class="phone-tabbar">
+        <a href="home.html" class="active"><i class="ti ti-home"></i>Главная</a>
+        <a href="history.html"><i class="ti ti-history"></i>История</a>
+        <a href="cars.html"><i class="ti ti-car"></i>Автомобили</a>
+        <a href="notifications.html"><i class="ti ti-bell"></i>Уведомления<span class="dot"></span></a>
+        <a href="#"><i class="ti ti-user"></i>Профиль</a>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL 1: карточка рекомендации -->
+<div class="modal rumo-modal fade" id="modalRec" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Главная</span><span class="sep">/</span><span>Рекомендация</span></div>
+          <h4 class="modal-title mb-0" id="recTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="recPill" class="mb-3"></div>
+        <p class="text-secondary" id="recDesc" style="font-size:14px;"></p>
+        <div class="row g-2 text-secondary mb-3" style="font-size:13px;">
+          <div class="col-6" id="recBy"></div>
+          <div class="col-6" id="recByKm"></div>
+        </div>
+        <div class="ratio ratio-16x9 rounded-3 mb-1 d-flex align-items-center justify-content-center" style="background:var(--rumo-ink);cursor:pointer;" data-bs-toggle="modal" data-bs-target="#modalGallery" onclick="RumoStack.open('modalGallery')">
+          <div class="text-white text-center">
+            <i class="ti ti-player-play" style="font-size:28px;"></i>
+            <div style="font-size:12px;" class="mt-1">Фото и видео диагностики</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn text-white flex-fill" style="background:var(--rumo-primary);" data-bs-dismiss="modal" data-bs-toggle="modal" data-bs-target="#modalBooking">Записаться в сервис</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL 2: медиа-галерея (открывается ИЗ модалки рекомендации) -->
+<div class="modal rumo-modal fade" id="modalGallery" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Главная</span><span class="sep">/</span><span>Рекомендация</span><span class="sep">/</span><span>Медиа</span></div>
+          <h4 class="modal-title mb-0">Фото и видео</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2">
+          <div class="col-6"><div class="ratio ratio-1x1 rounded-3" style="background:#dfe3ea;"></div><div class="text-secondary mt-1" style="font-size:11.5px;">Передние колодки — до</div></div>
+          <div class="col-6"><div class="ratio ratio-1x1 rounded-3 d-flex align-items-center justify-content-center" style="background:var(--rumo-ink);"><i class="ti ti-player-play text-white" style="font-size:22px;"></i></div><div class="text-secondary mt-1" style="font-size:11.5px;">Видео диагностики</div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-link text-secondary" onclick="bootstrap.Modal.getInstance(document.getElementById('modalGallery')).hide()"><i class="ti ti-arrow-left"></i> назад к рекомендации</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- запись в сервис -->
+<div class="modal rumo-modal fade" id="modalBooking" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h4 class="modal-title">Запись в сервис</h4><button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <label class="form-label">Причина обращения</label>
+        <select class="form-select mb-3"><option>По рекомендациям (2)</option><option>Плановое ТО</option><option>Своя проблема</option></select>
+        <label class="form-label">Удобная дата</label>
+        <input type="date" class="form-control">
+      </div>
+      <div class="modal-footer">
+        <button class="btn text-white w-100" style="background:var(--rumo-primary);" data-bs-dismiss="modal">Подтвердить запись</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const car = RUMO_DATA.cars.c1;
+  document.getElementById('carPlate').innerHTML = rumoPlate(car.plate);
+  document.getElementById('carGauge').innerHTML = rumoGauge(car.health, 56);
+  document.getElementById('carMileage').textContent = 'Пробег ' + car.mileage.toLocaleString('ru-RU') + ' км';
+  document.getElementById('toInfo').textContent = `через ${car.nextToKm.toLocaleString('ru-RU')} км или ${car.nextToDate}`;
+
+  const recs = Object.values(RUMO_DATA.recommendations).filter(r => r.car === 'c1');
+  document.getElementById('recCount').textContent = recs.length + ' рекомендации';
+  const list = document.getElementById('recList');
+  recs.forEach(r=>{
+    const item = document.createElement('div');
+    item.className = 'rumo-list-item';
+    item.setAttribute('data-bs-toggle','modal');
+    item.setAttribute('data-bs-target','#modalRec');
+    item.onclick = () => openRec(r.id);
+    item.innerHTML = `
+      <div class="bg-tone-${r.status} rounded-3 d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex:0 0 auto;">
+        <i class="ti ti-alert-triangle text-tone-${r.status}" style="font-size:16px;"></i>
+      </div>
+      <div class="flex-fill">
+        <div style="font-size:13.5px;">${r.title}</div>
+        <div style="font-size:11.5px;" class="text-tone-${r.status}">${r.label}</div>
+      </div>
+      <i class="ti ti-chevron-right text-secondary"></i>`;
+    list.appendChild(item);
+  });
+
+  function openRec(id){
+    const r = RUMO_DATA.recommendations[id];
+    document.getElementById('recTitle').textContent = r.title;
+    document.getElementById('recPill').innerHTML = rumoPill(r.status, r.label);
+    document.getElementById('recDesc').textContent = r.desc;
+    document.getElementById('recBy').innerHTML = r.byDate ? `<i class="ti ti-calendar"></i> до ${r.byDate}` : '';
+    document.getElementById('recByKm').innerHTML = r.byKm ? `<i class="ti ti-gauge"></i> до ${r.byKm.toLocaleString('ru-RU')} км` : '';
+    RumoStack.open('modalRec');
+  }
+</script>
+</body>
+</html>

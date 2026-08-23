@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo — Уведомления</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body class="rumo-blueprint">
+
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="phone-screen">
+      <div class="phone-status"><span data-rumo-clock>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-4"></i></span></div>
+
+      <div class="phone-body">
+        <div class="phone-topbar">
+          <a href="home.html"><i class="ti ti-arrow-left"></i></a>
+          <div class="fw-semibold">Уведомления</div>
+        </div>
+
+        <div class="fw-semibold mb-2" style="font-size:13px;">Новое</div>
+        <div class="rumo-app-card p-0 mb-4" id="notifList"></div>
+
+        <div class="fw-semibold mb-2" style="font-size:13px;">Акции</div>
+        <div id="promoList"></div>
+      </div>
+
+      <div class="phone-tabbar">
+        <a href="home.html"><i class="ti ti-home"></i>Главная</a>
+        <a href="history.html"><i class="ti ti-history"></i>История</a>
+        <a href="cars.html"><i class="ti ti-car"></i>Автомобили</a>
+        <a href="notifications.html" class="active"><i class="ti ti-bell"></i>Уведомления</a>
+        <a href="#"><i class="ti ti-user"></i>Профиль</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const ICONS = { to:'ti-calendar-time', rec:'ti-alert-triangle', promo:'ti-tag' };
+  const TONE  = { to:'soon', rec:'attention', promo:'info' };
+  const nl = document.getElementById('notifList');
+  RUMO_DATA.notifications.forEach(n=>{
+    const el = document.createElement('div');
+    el.className = 'rumo-list-item';
+    if(n.ref){ el.style.cursor='pointer'; el.onclick = () => location.href = 'home.html'; }
+    el.innerHTML = `
+      <div class="bg-tone-${TONE[n.type]} rounded-3 d-flex align-items-center justify-content-center" style="width:36px;height:36px;flex:0 0 auto;">
+        <i class="ti ${ICONS[n.type]} text-tone-${TONE[n.type]}" style="font-size:16px;"></i>
+      </div>
+      <div class="flex-fill">
+        <div style="font-size:13.5px;">${n.title}</div>
+        <div class="text-secondary" style="font-size:12px;">${n.body}</div>
+      </div>
+      <div class="text-secondary" style="font-size:11px;">${n.date.slice(0,5)}</div>`;
+    nl.appendChild(el);
+  });
+
+  const pl = document.getElementById('promoList');
+  RUMO_DATA.promotions.forEach(p=>{
+    const el = document.createElement('div');
+    el.className = 'rumo-app-card mb-2';
+    el.innerHTML = `<div class="fw-medium" style="font-size:13.5px;">${p.title}</div>
+      <div class="text-secondary mt-1" style="font-size:12px;">${p.desc}</div>`;
+    pl.appendChild(el);
+  });
+</script>
+</body>
+</html>

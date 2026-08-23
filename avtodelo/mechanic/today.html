@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumo Mechanik — Сегодня</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<link rel="stylesheet" href="../assets/css/theme.css">
+</head>
+<body class="rumo-blueprint">
+
+<div class="container-xl">
+  <div class="d-flex align-items-center gap-2 py-3">
+    <a href="../index.html" class="text-secondary" style="font-size:13px;text-decoration:none;"><i class="ti ti-arrow-left"></i> к списку продуктов</a>
+  </div>
+</div>
+
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="phone-screen">
+      <div class="phone-status"><span data-rumo-clock>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-4"></i></span></div>
+
+      <div class="phone-body">
+        <div class="phone-topbar">
+          <div>
+            <div class="fw-semibold" style="font-size:16px;">Сегодня</div>
+            <div class="text-secondary" style="font-size:12px;">18 августа, вторник</div>
+          </div>
+        </div>
+
+        <ul class="nav mb-3" style="gap:18px;font-size:13.5px;">
+          <li class="fw-semibold" style="color:var(--rumo-primary);border-bottom:2px solid var(--rumo-primary);padding-bottom:6px;">Мои работы</li>
+          <li class="text-secondary" style="padding-bottom:6px;">Все работы</li>
+        </ul>
+
+        <div id="jobs"></div>
+      </div>
+
+      <div class="phone-tabbar">
+        <a href="today.html" class="active"><i class="ti ti-clipboard-list"></i>Сегодня</a>
+        <a href="today.html"><i class="ti ti-tools"></i>Работы</a>
+        <a href="#"><i class="ti ti-message"></i>Сообщения</a>
+        <a href="#"><i class="ti ti-user"></i>Профиль</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL 1: карточка авто из списка работ -->
+<div class="modal rumo-modal fade" id="modalCar" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <div class="modal-trail"><span>Сегодня</span><span class="sep">/</span><span>Авто</span></div>
+          <h4 class="modal-title mb-0" id="mcTitle">—</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3" style="font-size:13.5px;">
+          <div class="col-6 text-secondary">Пробег</div><div class="col-6" id="mcMileage"></div>
+          <div class="col-6 text-secondary">Заказ-наряд</div><div class="col-6" id="mcOrder"></div>
+          <div class="col-6 text-secondary">Мастер</div><div class="col-6" id="mcMaster"></div>
+        </div>
+        <div class="fw-semibold mb-1" style="font-size:13px;">Причина обращения</div>
+        <div class="text-secondary mb-3" id="mcReason" style="font-size:13.5px;"></div>
+        <div class="fw-semibold mb-1" style="font-size:13px;">История рекомендаций</div>
+        <div id="mcRecs"></div>
+      </div>
+      <div class="modal-footer">
+        <a class="btn text-white w-100" id="mcStartBtn" style="background:var(--rumo-primary);border-radius:10px;">Начать диагностику</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  const jobs = Object.values(RUMO_DATA.visits).filter(v => v.mechanic === 'm1');
+  const wrap = document.getElementById('jobs');
+  jobs.forEach(v=>{
+    const c = RUMO_DATA.cars[v.car];
+    const el = document.createElement('div');
+    el.className = 'rumo-list-item';
+    el.onclick = () => openCar(v.id);
+    el.innerHTML = `
+      <div class="bg-tone-info rounded-3 d-flex align-items-center justify-content-center" style="width:38px;height:38px;flex:0 0 auto;">
+        <i class="ti ti-car text-tone-info" style="font-size:17px;"></i>
+      </div>
+      <div class="flex-fill">
+        <div style="font-size:13.5px;">${c.make} ${c.model}</div>
+        <div class="text-secondary" style="font-size:11.5px;">${c.plate} · ${v.reason}</div>
+      </div>
+      <div class="text-end">
+        <div style="font-size:12.5px;" class="fw-medium">${v.time}</div>
+      </div>`;
+    wrap.appendChild(el);
+  });
+
+  function openCar(visitId){
+    const v = RUMO_DATA.visits[visitId];
+    const c = RUMO_DATA.cars[v.car];
+    const m = RUMO_DATA.mechanics[v.mechanic];
+    document.getElementById('mcTitle').textContent = c.make + ' ' + c.model;
+    document.getElementById('mcMileage').textContent = v.mileage.toLocaleString('ru-RU') + ' км';
+    document.getElementById('mcOrder').innerHTML = rumoPlate('№ ' + v.order, {ghost:true});
+    document.getElementById('mcMaster').textContent = m.name;
+    document.getElementById('mcReason').textContent = v.reason;
+    const recs = Object.values(RUMO_DATA.recommendations).filter(r => r.car === v.car);
+    document.getElementById('mcRecs').innerHTML = recs.length
+      ? recs.map(r=>`<div class="d-flex justify-content-between align-items-center py-1" style="font-size:13px;"><span>${r.title}</span>${rumoPill(r.status, r.label)}</div>`).join('')
+      : '<div class="text-secondary" style="font-size:13px;">Рекомендаций пока нет</div>';
+    document.getElementById('mcStartBtn').href = 'diagnostics.html?car=' + v.car;
+    RumoStack.open('modalCar');
+  }
+</script>
+</body>
+</html>

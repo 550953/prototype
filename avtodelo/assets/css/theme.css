@@ -1,0 +1,203 @@
+/* ==========================================================
+   RUMO design system — надстройка над Tabler core.
+   Автомобильная тема: "номерная плашка" + приборный гейдж
+   как сквозной фирменный элемент во всех трёх продуктах.
+   ========================================================== */
+
+:root{
+  --rumo-ink:      #12161C;
+  --rumo-ink-2:    #1B212B;
+  --rumo-base:     #F5F6F8;
+  --rumo-surface:  #FFFFFF;
+  --rumo-primary:  #2454FF;
+  --rumo-primary-2:#123FDB;
+  --rumo-amber:    #FFB020;
+  --rumo-teal:     #17B26A;
+  --rumo-red:      #E5484D;
+  --rumo-steel:    #6B7684;
+  --rumo-line:     #E4E7EC;
+
+  --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --font-body: "Inter", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body{
+  font-family: var(--font-body);
+  background: var(--rumo-base);
+  color: #1A1F27;
+}
+h1,h2,h3,h4,.rumo-display{ font-family: var(--font-display); letter-spacing:-.01em; }
+
+/* subtle blueprint-grid backdrop used behind phone frames */
+.rumo-blueprint{
+  background-color: var(--rumo-base);
+  background-image:
+    linear-gradient(rgba(36,84,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(36,84,255,.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  min-height:100vh;
+}
+
+/* ---------- launcher (index.html) ---------- */
+.rumo-hero-mark{
+  width:56px;height:56px;border-radius:16px;
+  background: var(--rumo-ink);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff; font-family:var(--font-display); font-weight:700; font-size:22px;
+}
+.launcher-card{
+  border:1px solid var(--rumo-line);
+  border-radius:20px;
+  background:var(--rumo-surface);
+  padding:28px;
+  transition:.18s ease;
+  text-decoration:none;
+  color:inherit;
+  display:block;
+  height:100%;
+}
+.launcher-card:hover{ transform:translateY(-4px); box-shadow:0 16px 40px rgba(18,22,28,.10); border-color:transparent; }
+.launcher-card .tag{
+  display:inline-block; font-family:var(--font-mono); font-size:11px; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--rumo-steel); background:var(--rumo-base);
+  border:1px solid var(--rumo-line); padding:3px 8px; border-radius:6px; margin-bottom:14px;
+}
+
+/* ---------- signature: license-plate tag (VIN / номер авто / заказ-наряд) ---------- */
+.rumo-plate{
+  display:inline-flex; align-items:center; gap:8px;
+  font-family: var(--font-mono); font-weight:600; font-size:13px; letter-spacing:.03em;
+  background: var(--rumo-ink); color:#fff;
+  border-radius:8px; overflow:hidden; line-height:1;
+}
+.rumo-plate .flag{
+  background: var(--rumo-primary); color:#fff; padding:7px 6px;
+  font-size:9px; writing-mode:vertical-rl; text-orientation:mixed;
+  letter-spacing:0; align-self:stretch; display:flex; align-items:center; justify-content:center;
+}
+.rumo-plate .num{ padding:6px 10px 6px 2px; }
+.rumo-plate.plate-lg .num{ font-size:16px; padding:9px 14px 9px 2px; }
+.rumo-plate.plate-lg .flag{ font-size:10px; }
+.rumo-plate.plate-ghost{ background:var(--rumo-base); color:var(--rumo-ink); border:1px solid var(--rumo-line); }
+.rumo-plate.plate-ghost .flag{ background:var(--rumo-line); color:var(--rumo-steel); }
+
+/* ---------- signature: health ring gauge ---------- */
+.rumo-gauge{ position:relative; width:64px; height:64px; flex:0 0 auto; }
+.rumo-gauge svg{ width:100%; height:100%; transform:rotate(-90deg); }
+.rumo-gauge circle{ fill:none; stroke-width:6; }
+.rumo-gauge .track{ stroke: var(--rumo-line); }
+.rumo-gauge .val{ stroke-linecap:round; transition: stroke-dasharray .6s ease; }
+.rumo-gauge .pct{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-weight:600; font-size:14px;
+}
+.tone-ok{ stroke:var(--rumo-teal); } .text-tone-ok{ color:var(--rumo-teal) !important; }
+.tone-soon{ stroke:var(--rumo-amber); } .text-tone-soon{ color:#B3760F !important; }
+.tone-attention{ stroke:var(--rumo-red); } .text-tone-attention{ color:var(--rumo-red) !important; }
+.bg-tone-ok{ background:rgba(23,177,106,.12) !important; }
+.bg-tone-soon{ background:rgba(255,176,32,.16) !important; }
+.bg-tone-attention{ background:rgba(229,72,77,.12) !important; }
+.bg-tone-info{ background:rgba(36,84,255,.10) !important; } .text-tone-info{ color:var(--rumo-primary) !important; }
+
+/* ---------- status pill ---------- */
+.rumo-pill{
+  display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+  padding:4px 10px; border-radius:999px;
+}
+.rumo-pill .dot{ width:6px; height:6px; border-radius:50%; background:currentColor; }
+
+/* ================= CRM shell ================= */
+.rumo-crm{ display:flex; min-height:100vh; background:var(--rumo-base); }
+.rumo-sidebar{
+  width:248px; flex:0 0 248px; background:var(--rumo-ink); color:#C7CCD6;
+  display:flex; flex-direction:column; position:sticky; top:0; height:100vh;
+}
+.rumo-sidebar .brand{ display:flex; align-items:center; gap:10px; padding:20px 18px; color:#fff; text-decoration:none; }
+.rumo-sidebar .brand .mark{ width:32px;height:32px;border-radius:9px;background:var(--rumo-primary); display:flex;align-items:center;justify-content:center; font-family:var(--font-display); font-weight:700; }
+.rumo-sidebar .brand small{ display:block; color:#8B93A3; font-size:11px; font-weight:400; }
+.rumo-sidebar nav{ flex:1; padding:8px 10px; overflow-y:auto; }
+.rumo-sidebar .navlabel{ font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#5D6472; padding:14px 10px 6px; }
+.rumo-sidebar a.navlink{
+  display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px;
+  color:#C7CCD6; text-decoration:none; font-size:14px; margin-bottom:2px;
+}
+.rumo-sidebar a.navlink i{ font-size:18px; opacity:.85; }
+.rumo-sidebar a.navlink:hover{ background:rgba(255,255,255,.06); color:#fff; }
+.rumo-sidebar a.navlink.active{ background:var(--rumo-primary); color:#fff; }
+.rumo-sidebar a.navlink .badge{ margin-left:auto; }
+.rumo-sidebar .sidebar-foot{ padding:14px 18px; border-top:1px solid rgba(255,255,255,.08); font-size:12px; color:#6b7280; }
+
+.rumo-main{ flex:1; min-width:0; }
+.rumo-topbar{
+  position:sticky; top:0; z-index:5; background:var(--rumo-surface); border-bottom:1px solid var(--rumo-line);
+  padding:14px 24px; display:flex; align-items:center; gap:14px;
+}
+.rumo-content{ padding:24px; max-width:1400px; }
+
+.kpi-card{
+  border:1px solid var(--rumo-line); border-radius:16px; background:var(--rumo-surface);
+  padding:18px; cursor:pointer; transition:.15s ease; text-align:left; width:100%;
+}
+.kpi-card:hover{ border-color:var(--rumo-primary); box-shadow:0 8px 24px rgba(36,84,255,.10); transform:translateY(-2px); }
+.kpi-card .num{ font-family:var(--font-display); font-size:30px; font-weight:700; line-height:1; }
+.kpi-card .lbl{ color:var(--rumo-steel); font-size:12.5px; margin-top:6px; }
+
+.rumo-card{ border:1px solid var(--rumo-line); border-radius:16px; background:var(--rumo-surface); }
+.rumo-card .card-header{ background:transparent; border-bottom:1px solid var(--rumo-line); font-family:var(--font-display); font-weight:600; }
+
+table.rumo-table{ font-size:14px; }
+table.rumo-table th{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--rumo-steel); border-bottom:1px solid var(--rumo-line); font-weight:600; }
+table.rumo-table td{ border-bottom:1px solid var(--rumo-line); vertical-align:middle; }
+table.rumo-table tr.clickable{ cursor:pointer; }
+table.rumo-table tr.clickable:hover{ background: rgba(36,84,255,.045); }
+
+/* ---------- modal stack: breadcrumb trail + depth shrink ---------- */
+.modal-trail{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--rumo-steel); margin-bottom:2px; }
+.modal-trail .sep{ opacity:.5; }
+.modal.rumo-modal .modal-content{ border-radius:18px; border:1px solid var(--rumo-line); }
+.modal-backdrop.stacked-1{ opacity:.35 !important; }
+
+/* ================= phone frame (client / mechanic apps) ================= */
+.phone-wrap{ display:flex; justify-content:center; padding:36px 16px 60px; }
+.phone{
+  width:390px; max-width:100%; background:var(--rumo-ink); border-radius:44px; padding:12px;
+  box-shadow:0 30px 60px rgba(18,22,28,.28);
+}
+.phone-screen{
+  background:var(--rumo-base); border-radius:32px; overflow:hidden; position:relative;
+  height:800px; display:flex; flex-direction:column;
+}
+.phone-status{
+  display:flex; justify-content:space-between; align-items:center; padding:14px 22px 4px;
+  font-family:var(--font-mono); font-size:12px; font-weight:600; color:#1A1F27; flex:0 0 auto;
+}
+.phone-body{ flex:1; overflow-y:auto; padding:6px 16px 16px; }
+.phone-body::-webkit-scrollbar{ width:0; }
+.phone-topbar{ display:flex; align-items:center; gap:10px; padding:6px 2px 14px; }
+.phone-topbar a{ color:#1A1F27; }
+.phone-tabbar{
+  flex:0 0 auto; display:flex; background:#fff; border-top:1px solid var(--rumo-line);
+  padding:10px 6px 14px;
+}
+.phone-tabbar a{
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+  color:#9AA1AC; text-decoration:none; font-size:10.5px; position:relative;
+}
+.phone-tabbar a i{ font-size:20px; }
+.phone-tabbar a.active{ color:var(--rumo-primary); }
+.phone-tabbar a .dot{ position:absolute; top:-2px; right:26%; width:7px;height:7px;border-radius:50%; background:var(--rumo-red); }
+
+.rumo-app-card{ background:#fff; border:1px solid var(--rumo-line); border-radius:16px; padding:16px; }
+.rumo-list-item{
+  display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rumo-line);
+  cursor:pointer;
+}
+.rumo-list-item:last-child{ border-bottom:none; }
+.rumo-list-item:hover{ background:rgba(36,84,255,.04); border-radius:10px; }
+
+@media (max-width: 991px){
+  .rumo-sidebar{ position:fixed; left:0; top:0; z-index:1030; transform:translateX(-100%); transition:.2s ease; }
+  .rumo-sidebar.open{ transform:translateX(0); }
+  .rumo-content{ padding:16px; }
+}

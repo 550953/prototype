@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Склады — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Склады</h3><div class="sub">Остатки и статус синхронизации по каждому складу</div></div>
+          <button class="btn btn-primary" id="btn-sync-all"></button>
+        </div>
+        <div class="grid-3" style="padding:20px 20px 4px; margin-bottom:0;" id="wh-grid"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head" style="flex-wrap:wrap; gap:12px;">
+          <div><h3>Остатки по товарам</h3><div class="sub" id="stock-sub"></div></div>
+          <div class="toolbar">
+            <select class="select-box" id="f-wh"><option value="ALL">Все склады</option></select>
+            <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="f-search" placeholder="Поиск товара…"></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Товар</th><th>Артикул</th><th>Остаток на складе</th><th>Всего по сети</th><th>Статус</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('sklady', {title:'Склады', crumb:'Остатки товаров по сети складов Ozon'});
+  document.getElementById('btn-sync-all').innerHTML = OzonBot.icon('refresh')+' Обновить остатки по всем складам';
+
+  function statusMeta(s){
+    if(s==='ok') return {label:'Синхронизирован', cls:'green', dot:''};
+    if(s==='warn') return {label:'Задержка синка', cls:'orange', dot:'warn'};
+    return {label:'Не отвечает', cls:'red', dot:'off'};
+  }
+
+  function renderKpis(){
+    const db = getDB();
+    const totalStock = db.warehouses.reduce((s,w)=>s+w.stock,0);
+    const inTransit = db.warehouses.reduce((s,w)=>s+w.inTransit,0);
+    const problems = db.warehouses.filter(w=>w.status!=='ok').length;
+    const items = [
+      {label:'Складов подключено', value:db.warehouses.length, icon:'warehouse', cls:'blue'},
+      {label:'Всего остатков, шт', value:fmtNum(totalStock), icon:'box', cls:'green'},
+      {label:'В пути, шт', value:fmtNum(inTransit), icon:'truck', cls:'purple'},
+      {label:'Требуют внимания', value:problems, icon:'alert', cls:'red'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function renderWarehouses(){
+    const db = getDB();
+    document.getElementById('wh-grid').innerHTML = db.warehouses.map(w=>{
+      const st = statusMeta(w.status);
+      return '<div class="card" style="box-shadow:none;">' +
+        '<div class="card-pad">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
+            '<div class="kpi-icon blue" style="width:34px;height:34px;">'+OzonBot.icon('warehouse')+'</div>' +
+            '<div><div style="font-weight:800;font-size:13.5px;">'+w.name+'</div><div style="font-size:11.5px;color:var(--text-faint);">'+w.city+'</div></div>' +
+          '</div>' +
+          '<div class="calc-line"><span class="l">Остаток</span><span class="v">'+fmtNum(w.stock)+' шт</span></div>' +
+          '<div class="calc-line"><span class="l">В пути</span><span class="v">'+fmtNum(w.inTransit)+' шт</span></div>' +
+          '<div class="calc-line"><span class="l">Статус</span><span class="badge '+st.cls+'">'+st.label+'</span></div>' +
+          '<div class="calc-line"><span class="l">Обновлено</span><span class="v" style="font-weight:600;font-size:12px;color:var(--text-faint);">'+w.lastSync+'</span></div>' +
+          '<button class="btn btn-sm btn-block" style="margin-top:10px;" data-sync="'+w.id+'">'+OzonBot.icon('refresh')+' Обновить</button>' +
+        '</div></div>';
+    }).join('');
+    document.querySelectorAll('[data-sync]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-sync');
+      OzonBot.toast('info','Синхронизация…','Запрашиваем остатки склада');
+      setTimeout(()=>{
+        const d = getDB(); const w = d.warehouses.find(x=>x.id===id);
+        w.status='ok'; w.lastSync='только что'; saveDB(d);
+        addLog('ok','Остатки склада обновлены', w.name);
+        OzonBot.toast('success','Готово', w.name+' синхронизирован');
+        renderKpis(); renderWarehouses();
+      }, 800);
+    }));
+  }
+
+  function populateWhFilter(){
+    const db = getDB();
+    const sel = document.getElementById('f-wh');
+    sel.innerHTML = '<option value="ALL">Все склады</option>' + db.warehouses.map(w=>'<option value="'+w.id+'">'+w.name+'</option>').join('');
+  }
+
+  function renderTable(){
+    const db = getDB();
+    const q = document.getElementById('f-search').value.trim().toLowerCase();
+    const whId = document.getElementById('f-wh').value;
+    const wh = db.warehouses.find(w=>w.id===whId);
+    const rows = db.products.filter(p=> !q || p.article.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+    document.getElementById('stock-sub').textContent = rows.length+' товаров'+(wh?' на складе «'+wh.name+'»':' по всем складам');
+    document.getElementById('tbody').innerHTML = rows.map(p=>{
+      const seed = p.id.charCodeAt(1)+p.id.charCodeAt(2);
+      const localStock = wh ? (seed*7 + wh.name.length*3) % 240 : null;
+      const totalStock = (seed*11) % 900 + 20;
+      const low = (localStock!==null ? localStock : totalStock) < 15;
+      return '<tr><td class="cell-strong wrap" style="max-width:260px;">'+OzonBot.escapeHtml(p.name)+'</td>' +
+        '<td class="cell-muted">'+p.article+'</td>' +
+        '<td class="cell-num">'+(wh ? localStock : '—')+'</td>' +
+        '<td class="cell-num" style="font-weight:700;">'+totalStock+'</td>' +
+        '<td>'+(low?'<span class="badge red">'+OzonBot.icon('alert')+' низкий остаток</span>':'<span class="badge green">в норме</span>')+'</td></tr>';
+    }).join('');
+  }
+
+  document.getElementById('btn-sync-all').addEventListener('click', ()=>{
+    OzonBot.toast('info','Синхронизация…','Обновляем остатки по всем складам');
+    setTimeout(()=>{
+      const d = getDB(); d.warehouses.forEach(w=>{ w.status='ok'; w.lastSync='только что'; }); saveDB(d);
+      addLog('ok','Остатки по складам обновлены', d.warehouses.length+' складов');
+      OzonBot.toast('success','Готово','Все склады синхронизированы');
+      renderKpis(); renderWarehouses();
+    }, 1200);
+  });
+  document.getElementById('f-search').addEventListener('input', OzonBot.debounce(renderTable, 200));
+  document.getElementById('f-wh').addEventListener('change', renderTable);
+
+  renderKpis(); renderWarehouses(); populateWhFilter(); renderTable();
+})();
+</script>
+</body>
+</html>

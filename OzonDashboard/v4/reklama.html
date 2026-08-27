@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Реклама — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Рекламные кампании</h3><div class="sub">Трафарет, поиск и брендовая полка</div></div>
+          <button class="btn btn-primary" id="btn-new-camp"></button>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Кампания</th><th>Тип</th><th>Товаров</th><th>Бюджет/день</th><th>Ставка</th><th>Расход</th><th>ДРР</th><th>Статус</th><th style="text-align:right;">Действия</th></tr></thead>
+            <tbody id="camp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('reklama', {title:'Реклама', crumb:'Кампании, ставки и бюджеты'});
+  document.getElementById('btn-new-camp').innerHTML = OzonBot.icon('plus')+' Создать кампанию';
+
+  function renderKpis(){
+    const db = getDB();
+    const active = db.campaigns.filter(c=>c.status==='active');
+    const spend = db.campaigns.reduce((s,c)=>s+c.spent,0);
+    const avgRoas = (db.campaigns.reduce((s,c)=>s+c.roas,0)/db.campaigns.length).toFixed(1);
+    const items = [
+      {label:'Активных кампаний', value:active.length, icon:'megaphone', cls:'blue'},
+      {label:'Расход за период', value:fmtMoney(spend), icon:'tag', cls:'purple'},
+      {label:'Средний ДРР', value:avgRoas+'%', icon:'target', cls:'green'},
+      {label:'Дневной бюджет всего', value:fmtMoney(db.campaigns.reduce((s,c)=>s+c.budgetDay,0)), icon:'barchart', cls:'orange'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function renderCampaigns(){
+    const db = getDB();
+    document.getElementById('camp-tbody').innerHTML = db.campaigns.map(c=>{
+      const roasCls = c.roas>=15?'green':c.roas>=8?'orange':'red';
+      return '<tr><td class="cell-strong wrap" style="max-width:220px;">'+c.name+'</td>' +
+        '<td><span class="badge blue">'+c.type+'</span></td>' +
+        '<td class="cell-num">'+c.products.length+'</td>' +
+        '<td class="cell-num">'+fmtMoney(c.budgetDay)+'</td>' +
+        '<td class="cell-num">'+c.bid+' ₽</td>' +
+        '<td class="cell-num">'+fmtMoney(c.spent)+'</td>' +
+        '<td><span class="badge '+roasCls+'">'+c.roas+'%</span></td>' +
+        '<td><button class="switch small '+(c.status==='active'?'on':'')+'" data-toggle="'+c.id+'"></button></td>' +
+        '<td><div class="row-actions"><button class="btn btn-sm" data-budget="'+c.id+'">Бюджет</button><button class="btn btn-sm btn-icon-only" data-del="'+c.id+'">'+OzonBot.icon('trash')+'</button></div></td>' +
+      '</tr>';
+    }).join('') || '<tr><td colspan="9"><div class="empty-state">Кампаний пока нет — создайте первую</div></td></tr>';
+
+    document.querySelectorAll('[data-toggle]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-toggle');
+      const db2 = getDB(); const c = db2.campaigns.find(x=>x.id===id);
+      c.status = c.status==='active'?'paused':'active'; saveDB(db2);
+      addLog('info','Кампания '+(c.status==='active'?'запущена':'приостановлена'), c.name);
+      OzonBot.toast('info', c.name, c.status==='active'?'Кампания запущена':'Кампания на паузе');
+      renderKpis(); renderCampaigns();
+    }));
+    document.querySelectorAll('[data-del]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-del');
+      OzonBot.confirmDialog('Удалить кампанию?','Статистика по кампании будет потеряна.','Удалить', ()=>{
+        const db2 = getDB(); const c = db2.campaigns.find(x=>x.id===id);
+        db2.campaigns = db2.campaigns.filter(x=>x.id!==id); saveDB(db2);
+        addLog('warn','Кампания удалена', c.name);
+        renderKpis(); renderCampaigns();
+      });
+    }));
+    document.querySelectorAll('[data-budget]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-budget');
+      const db2 = getDB(); const c = db2.campaigns.find(x=>x.id===id);
+      OzonBot.openModal({
+        title:'Изменить бюджет', sub:c.name,
+        body:'<div class="form-row"><div class="field"><label>Бюджет в день, ₽</label><input id="bm-budget" type="number" value="'+c.budgetDay+'"></div><div class="field"><label>Ставка, ₽</label><input id="bm-bid" type="number" value="'+c.bid+'"></div></div>',
+        footer:[{label:'Отмена', cls:'btn-ghost', close:true},{label:'Сохранить', cls:'btn-primary', action:()=>{
+          c.budgetDay = +document.getElementById('bm-budget').value;
+          c.bid = +document.getElementById('bm-bid').value;
+          saveDB(db2);
+          addLog('ok','Бюджет кампании изменён', c.name);
+          OzonBot.toast('success','Сохранено', c.name);
+          OzonBot.closeModal(); renderKpis(); renderCampaigns();
+        }}]
+      });
+    }));
+  }
+
+  document.getElementById('btn-new-camp').addEventListener('click', ()=>{
+    const db = getDB();
+    OzonBot.openWizard({
+      title:'Новая рекламная кампания', wide:true, finishLabel:'Запустить кампанию',
+      steps:[
+        { label:'Тип кампании',
+          render:(s)=> '<span class="field-title">Выберите формат продвижения</span><div class="form-row thirds">' +
+            optCard('type','Трафарет','Трафарет','Показы в карточках похожих товаров','target') +
+            optCard('type','Поиск','Поиск','Верхние позиции в поисковой выдаче','megaphone') +
+            optCard('type','Брендовая полка','Брендовая полка','Витрина бренда на верху категории','zap') +
+            '</div>',
+          onMount:(s)=>{ wireOptCards('type', v=> s.type=v); markSelected('type', s.type||''); },
+          validate:(s)=> !s.type ? 'Выберите тип кампании' : null
+        },
+        { label:'Товары',
+          render:(s)=> '<span class="field-title">Какие товары продвигаем</span><div class="pick-list">'+db.products.map(p=>'<label class="pick-row"><input type="checkbox" value="'+p.id+'" '+((s.skus||[]).includes(p.id)?'checked':'')+'><div class="pi"><b>'+p.article+'</b><span>'+p.sku+'</span></div><div class="pr">'+fmtMoney(p.price)+'</div></label>').join('')+'</div>',
+          onMount:(s)=>{ document.querySelectorAll('.pick-list input').forEach(c=> c.addEventListener('change', ()=>{ s.skus=[...document.querySelectorAll('.pick-list input:checked')].map(x=>x.value); })); },
+          validate:(s)=> !(s.skus&&s.skus.length) ? 'Выберите хотя бы один товар' : null
+        },
+        { label:'Бюджет и ставка',
+          render:(s)=> '' +
+            '<span class="field-title">Стратегия ставки</span>' +
+            '<div class="seg" id="w-strategy"><button data-v="auto" class="'+(s.strategy!=='manual'?'active':'')+'">Автоставка</button><button data-v="manual" class="'+(s.strategy==='manual'?'active':'')+'">Ручная ставка</button></div>' +
+            '<div class="form-row" style="margin-top:16px;"><div class="field"><label>Бюджет в день, ₽</label><input id="w-budget" type="number" value="'+(s.budget||1500)+'"></div><div class="field" id="w-bid-field"><label>Максимальная ставка, ₽</label><input id="w-bid" type="number" value="'+(s.bid||10)+'" '+(s.strategy==='manual'?'':'disabled')+'></div></div>',
+          onMount:(s)=>{
+            const seg = document.getElementById('w-strategy');
+            const bidInput = document.getElementById('w-bid');
+            seg.querySelectorAll('button').forEach(b=> b.addEventListener('click', ()=>{
+              seg.querySelectorAll('button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+              s.strategy = b.getAttribute('data-v'); bidInput.disabled = s.strategy!=='manual';
+            }));
+            document.getElementById('w-budget').addEventListener('input', e=> s.budget=+e.target.value);
+            bidInput.addEventListener('input', e=> s.bid=+e.target.value);
+            s.strategy = s.strategy || 'auto'; s.budget = s.budget||1500; s.bid = s.bid||10;
+          },
+          validate:(s)=> (!s.budget || s.budget<=0) ? 'Укажите бюджет больше нуля' : null
+        },
+        { label:'Расписание',
+          render:(s)=> '' +
+            '<div class="form-row"><div class="field"><label>Дата начала</label><input type="date" id="w-start" value="'+(s.start||new Date().toISOString().slice(0,10))+'"></div><div class="field"><label>Дата окончания (необязательно)</label><input type="date" id="w-end" value="'+(s.end||'')+'"></div></div>' +
+            '<div class="checkline"><input type="checkbox" id="w-weekend" '+(s.weekendBoost?'checked':'')+'><div class="lbl">Повышать ставку по выходным<div class="d">+20% к ставке в субботу и воскресенье</div></div></div>' +
+            '<div class="calc-box" style="margin-top:14px;"><div class="calc-line"><span class="l">Тип</span><span class="v">'+(s.type||'—')+'</span></div><div class="calc-line"><span class="l">Товаров</span><span class="v">'+(s.skus||[]).length+'</span></div><div class="calc-line total"><span class="l">Бюджет в день</span><span class="v">'+fmtMoney(s.budget||0)+'</span></div></div>',
+          onMount:(s)=>{
+            document.getElementById('w-start').addEventListener('input', e=> s.start=e.target.value);
+            document.getElementById('w-end').addEventListener('input', e=> s.end=e.target.value);
+            document.getElementById('w-weekend').addEventListener('change', e=> s.weekendBoost=e.target.checked);
+          }
+        }
+      ],
+      onFinish:(s)=>{
+        const db2 = getDB();
+        db2.campaigns.push({id:uid('c'), name:(s.type+' — '+(db2.products.find(p=>p.id===s.skus[0])||{}).article), type:s.type, products:s.skus, budgetDay:s.budget, bid:s.bid||10, roas:0, status:'active', spent:0});
+        saveDB(db2);
+        addLog('ok','Создана рекламная кампания', s.type);
+        OzonBot.toast('success','Кампания запущена', s.type);
+        renderKpis(); renderCampaigns();
+      }
+    });
+  });
+
+  function optCard(group, val, title, desc, ic){
+    return '<div class="optcard" data-group="'+group+'" data-val="'+val+'"><div class="check"></div><div class="oi">'+OzonBot.icon(ic)+'</div><h4>'+title+'</h4><p>'+desc+'</p></div>';
+  }
+  function wireOptCards(group, onPick){
+    document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(el=> el.addEventListener('click', ()=>{
+      document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(x=>x.classList.remove('selected'));
+      el.classList.add('selected'); onPick(el.getAttribute('data-val'));
+    }));
+  }
+  function markSelected(group, val){ document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(x=> x.classList.toggle('selected', x.getAttribute('data-val')===val)); }
+
+  renderKpis(); renderCampaigns();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OzonBot Panel — Вход</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ ЭКРАН ВХОДА ============ -->
+<div class="login-screen" id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="mark">OB</div>
+      <div class="name">Ozon<span>Bot</span> Panel</div>
+    </div>
+    <h1>Вход в панель управления</h1>
+    <span class="sub">Автоматизация карточек, цен, акций и рекламы на Ozon</span>
+
+    <div class="login-alert" id="login-alert">Неверный логин или пароль</div>
+
+    <form id="login-form" autocomplete="off">
+      <div class="field">
+        <label>Логин</label>
+        <input id="li-login" value="admin" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <input id="li-pass" type="password" value="admin" autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="padding:11px;">Войти</button>
+    </form>
+    <div class="login-note">
+      Демо-доступ: <b>admin&nbsp;/&nbsp;admin</b>, поля уже заполнены — просто нажмите «Войти».<br>
+      Или откройте любую страницу напрямую из папки — вход не обязателен.
+    </div>
+  </div>
+</div>
+
+<!-- ============ ДАШБОРД «ОБЗОР» ============ -->
+<div class="shell" id="dashboard-screen" style="display:none;">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="content-header">
+        <div class="htxt">
+          <h1 id="greet" style="font-size:22px;">Добрый день!</h1>
+          <h2 style="margin-top:4px;">Последняя синхронизация: <span id="last-sync">сегодня, 15:07</span></h2>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="btn-full-sync">Синхронизировать всё</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Изменение цен за 7 дней</h3><div class="sub">Сумма изменений в акциях и правилах защиты</div></div>
+            <select class="select-box" style="height:32px;font-size:12px;">
+              <option>Текущая неделя</option>
+              <option>Прошлая неделя</option>
+            </select>
+          </div>
+          <div class="card-pad" id="chart-mount"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Состояние синхронизации</h3></div>
+          <div class="mini-list" id="sync-status-list"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div><h3>Последние товары</h3></div>
+            <a href="tovary.html" class="btn btn-ghost btn-sm">Все товары →</a>
+          </div>
+          <div class="table-wrap">
+            <table class="dt" id="latest-products-table">
+              <thead><tr><th></th><th>Товар</th><th>SKU</th><th>Цена</th><th>Индекс</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Журнал активности</h3>
+            <button class="btn btn-ghost btn-sm" id="btn-open-journal">Все</button>
+          </div>
+          <div class="mini-list" id="journal-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Быстрые действия</h3><div class="sub">Как на панели бота — один клик, без похода в кабинет Ozon</div></div>
+        <div class="quick-actions" id="quick-actions"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  const loginScreen = document.getElementById('login-screen');
+  const dashScreen = document.getElementById('dashboard-screen');
+
+  function showDashboard(){
+    loginScreen.style.display='none';
+    dashScreen.style.display='flex';
+    boot();
+  }
+  function showLogin(){
+    loginScreen.style.display='flex';
+    dashScreen.style.display='none';
+  }
+
+  document.getElementById('login-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    const l = document.getElementById('li-login').value.trim();
+    const p = document.getElementById('li-pass').value.trim();
+    if(l==='admin' && p==='admin'){
+      setAuthed(true);
+      showDashboard();
+    } else {
+      document.getElementById('login-alert').classList.add('show');
+    }
+  });
+
+  if(isAuthed()) showDashboard(); else showLogin();
+
+  /* ---------------- DASHBOARD LOGIC ---------------- */
+  function boot(){
+    OzonBot.initPage('obzor', {title:'Обзор', crumb:'Панель управления OzonBot'});
+    document.getElementById('greet').textContent = 'Добрый день!';
+
+    renderKpis();
+    renderChart();
+    renderSyncStatus();
+    renderLatestProducts();
+    renderJournal();
+    renderQuickActions();
+
+    document.getElementById('btn-open-journal').addEventListener('click', OzonBot.openConsole);
+    document.getElementById('btn-full-sync').innerHTML = OzonBot.icon('refresh')+' Синхронизировать всё';
+    document.getElementById('btn-full-sync').addEventListener('click', ()=> runAction('Полная синхронизация', 1400, ()=>{
+      renderKpis(); renderSyncStatus(); renderJournal();
+    }));
+  }
+
+  function renderKpis(){
+    const db = getDB();
+    const activeProm = db.promotions.filter(p=>p.status==='active').length;
+    const mount = document.getElementById('kpi-grid');
+    const items = [
+      {label:'Товары', value: fmtNum(db.products.length*892), delta:'+124 сегодня', dir:'up', icon:'box', cls:'blue', spark:[4,6,5,7,8,7,9]},
+      {label:'Склады', value: db.warehouses.length, delta:'Актуальны', dir:'flat', icon:'warehouse', cls:'green', spark:[3,3,4,4,4,5,5]},
+      {label:'Активные акции', value: activeProm, delta:activeProm+' участвует', dir:'up', icon:'percent', cls:'purple', spark:[2,3,3,4,3,4,5]},
+      {label:'Ошибки', value: db.stats.errors, delta:'Требуют внимания', dir:'down', icon:'alert', cls:'red', spark:[1,2,1,3,2,3,3]}
+    ];
+    mount.innerHTML = items.map(it=> '' +
+      '<div class="kpi-card">' +
+        '<div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div>' +
+        '<div class="kpi-label">'+it.label+'</div>' +
+        '<div class="kpi-value">'+it.value+'</div>' +
+        '<div class="kpi-delta '+(it.dir==='up'?'up':it.dir==='down'?'down':'flat')+'">'+it.delta+'</div>' +
+        '<div class="kpi-spark">'+OzonBot.sparklineSvg(it.spark, it.cls==='blue'?'#005BFF':it.cls==='green'?'#17B276':it.cls==='purple'?'#9333EA':'#F04438')+'</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  function renderChart(){
+    const labels = ['18 авг','19 авг','20 авг','21 авг','22 авг','23 авг','24 авг'];
+    const data = [180000, 340000, 420000, 610000, 780000, 940000, 705000];
+    document.getElementById('chart-mount').innerHTML = OzonBot.lineChartSvg([{data, color:'#005BFF'}], labels);
+  }
+
+  function renderSyncStatus(){
+    const db = getDB();
+    const rows = [
+      {label:'Товары', ok:true, sub:db.products.length*892+' / '+db.products.length*892+' · 5 мин назад'},
+      {label:'Цены', ok:true, sub:db.products.length*892+' / '+db.products.length*892+' · 3 мин назад'},
+      {label:'Склады (остатки)', ok:true, sub:db.warehouses.length+' / '+db.warehouses.length+' · 4 мин назад'},
+      {label:'Акции', ok:true, sub:db.stats.inAction+' / '+db.stats.inAction+' · 10 мин назад'},
+      {label:'Описания', ok: db.stats.errors===0, sub: db.stats.errors===0 ? 'Актуальны' : db.stats.errors+' ошибки · требуют внимания'}
+    ];
+    document.getElementById('sync-status-list').innerHTML = rows.map(r=> '' +
+      '<div class="row"><div class="mini-ic '+(r.ok?'green':'orange')+'" style="background:'+(r.ok?'var(--success-tint)':'var(--warning-tint)')+';color:'+(r.ok?'var(--success)':'var(--warning)')+'">'+OzonBot.icon(r.ok?'checkCircle':'alert')+'</div><div class="txt"><b>'+r.label+'</b><div class="t">'+r.sub+'</div></div></div>'
+    ).join('') + '<div class="row" style="border:none;padding-top:6px;"><a href="nastroyki.html" style="color:var(--accent);font-weight:700;font-size:12.5px;">Все процессы завершены успешно →</a></div>';
+  }
+
+  function renderLatestProducts(){
+    const db = getDB();
+    const rows = db.products.slice(0,5);
+    document.getElementById('latest-products-table').querySelector('tbody').innerHTML = rows.map(p=> '' +
+      '<tr><td><span class="dot '+(p.status?'':'off')+'"></span></td>' +
+      '<td class="cell-strong" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;">'+p.article+'</td>' +
+      '<td class="cell-num">'+p.sku+'</td>' +
+      '<td class="cell-num">'+fmtMoney(p.price)+'</td>' +
+      '<td>'+indexBadge(p.colorIndex)+'</td></tr>'
+    ).join('');
+  }
+  function indexBadge(idx){
+    if(idx==='WITH_INDEX') return '<span class="badge blue">WITH_INDEX</span>';
+    if(idx==='INDEXED') return '<span class="badge green">INDEXED</span>';
+    return '<span class="badge orange">WITHOUT_INDEX</span>';
+  }
+
+  function renderJournal(){
+    const db = getDB();
+    const map = {ok:['checkCircle','green'], warn:['alert','orange'], err:['xCircle','red'], info:['info','blue']};
+    document.getElementById('journal-list').innerHTML = db.logs.slice(0,6).map(l=>{
+      const [ic,cl]=map[l.level]||['info','blue'];
+      return '<div class="row"><div class="mini-ic '+cl+'" style="background:var(--'+(cl==='green'?'success':cl==='orange'?'warning':cl==='red'?'danger':'accent')+'-tint);color:var(--'+(cl==='green'?'success':cl==='orange'?'warning':cl==='red'?'danger':'accent')+')">'+OzonBot.icon(ic)+'</div><div class="txt"><b>'+l.text+'</b><div class="t">'+l.time+(l.detail?' · '+l.detail:'')+'</div></div></div>';
+    }).join('');
+  }
+
+  function renderQuickActions(){
+    const actions = [
+      {label:'Загрузить товары', icon:'box'},
+      {label:'Загрузить цены', icon:'tag'},
+      {label:'Загрузить склады', icon:'warehouse'},
+      {label:'Загрузить акции', icon:'percent'},
+      {label:'Полная синхронизация', icon:'refresh'}
+    ];
+    document.getElementById('quick-actions').innerHTML = actions.map((a,i)=> '' +
+      '<div class="qa" data-act="'+i+'"><div class="qi">'+OzonBot.icon(a.icon)+'</div><span>'+a.label+'</span>'+OzonBot.icon('chevronRight','chev')+'</div>'
+    ).join('');
+    document.querySelectorAll('#quick-actions .qa').forEach((el,i)=>{
+      el.addEventListener('click', ()=> runAction(actions[i].label, 900+i*150, ()=>{ renderKpis(); renderSyncStatus(); renderJournal(); }));
+    });
+  }
+
+  function runAction(label, delay, after){
+    OzonBot.toast('info', label+'…', 'Выполняется запрос к Ozon API');
+    setTimeout(()=>{
+      addLog('ok', label, 'Выполнено успешно');
+      OzonBot.toast('success', label, 'Готово');
+      document.getElementById('last-sync').textContent = 'сегодня, '+nowTime();
+      if(after) after();
+    }, delay);
+  }
+})();
+</script>
+</body>
+</html>

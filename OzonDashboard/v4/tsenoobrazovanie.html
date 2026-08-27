@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цены — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="info-banner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4.5 5.6v6c0 4.6 3.2 8 7.5 9.4 4.3-1.4 7.5-4.8 7.5-9.4v-6Z"/><path d="m9 12 2 2 4-4.5"/></svg>
+        <div><b>Как работает защита цены</b><p>Правила ниже проверяются перед каждым изменением цены — вручную, из акции или от бустинга. Если новая цена окажется ниже минимальной, бот либо заблокирует снижение, либо (если включён автоподъём) заранее поднимет базовую цену так, чтобы плановая скидка не увела товар за минимум.</p></div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Правила ценообразования</h3><div class="sub">Применяются по приоритету — правило с меньшим числом важнее</div></div>
+          <button class="btn btn-primary" id="btn-add-rule">Добавить правило</button>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Приоритет</th><th>Область действия</th><th>Способ задания мин.цены</th><th>Автоподъём под акции</th><th>Защита от снижения</th><th>Статус</th><th style="text-align:right;">Действия</th></tr></thead>
+            <tbody id="rules-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head">
+          <div><h3>Журнал изменений цены</h3><div class="sub">Кто и почему изменил цену последним</div></div>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Время</th><th>Товар</th><th>Было</th><th>Стало</th><th>Разница</th><th>Причина</th></tr></thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('ceny', {title:'Цены', crumb:'Мин.цена, автоподъём и защита от демпинга'});
+  document.getElementById('btn-add-rule').innerHTML = OzonBot.icon('plus')+' Добавить правило';
+
+  const METHOD_LABEL = {fixed:'Фиксированная сумма', percent_cost:'% от закупочной цены', percent_current:'% от текущей цены'};
+  const SCOPE_LABEL = {all:'Все товары', category:'Категория', sku:'Выбранные SKU'};
+
+  function renderKpis(){
+    const db = getDB();
+    const risky = db.products.filter(p=>p.minPrice && p.price<p.minPrice).length;
+    const active = db.pricingRules.filter(r=>r.status==='active').length;
+    const autoRaise = db.pricingRules.filter(r=>r.autoRaise).length;
+    const items = [
+      {label:'Активных правил', value:active, icon:'shield', cls:'blue'},
+      {label:'С автоподъёмом цены', value:autoRaise, icon:'zap', cls:'purple'},
+      {label:'Товаров ниже мин.цены', value:risky, icon:'alert', cls:'red'},
+      {label:'Изменений цены сегодня', value:db.priceLog.length, icon:'clock', cls:'green'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function renderRules(){
+    const db = getDB();
+    document.getElementById('rules-tbody').innerHTML = db.pricingRules.map(r=>{
+      const scopeTxt = r.scope==='all' ? 'Все товары' : r.scope==='category' ? 'Категория: <b>'+r.scopeValue+'</b>' : 'SKU: <b>'+r.scopeValue.split(',').length+' шт.</b>';
+      const methodTxt = METHOD_LABEL[r.method] + (r.method==='fixed' ? ' ('+fmtMoney(r.value)+')' : ' ('+r.value+'%)');
+      return '<tr>' +
+        '<td class="cell-num" style="font-weight:800;">#'+r.priority+'</td>' +
+        '<td class="wrap">'+scopeTxt+'</td>' +
+        '<td class="wrap">'+methodTxt+'</td>' +
+        '<td>'+(r.autoRaise?'<span class="badge purple">'+OzonBot.icon('zap')+' включён</span>':'<span class="badge gray">выключен</span>')+'</td>' +
+        '<td>'+(r.protect?'<span class="badge green">'+OzonBot.icon('shield')+' активна</span>':'<span class="badge gray">нет</span>')+'</td>' +
+        '<td><button class="switch small '+(r.status==='active'?'on':'')+'" data-toggle-rule="'+r.id+'"></button></td>' +
+        '<td><div class="row-actions"><button class="btn btn-sm btn-icon-only" data-del-rule="'+r.id+'">'+OzonBot.icon('trash')+'</button></div></td>' +
+      '</tr>';
+    }).join('') || '<tr><td colspan="7"><div class="empty-state">Правил пока нет</div></td></tr>';
+
+    document.querySelectorAll('[data-toggle-rule]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-toggle-rule');
+      const db2 = getDB(); const r = db2.pricingRules.find(x=>x.id===id);
+      r.status = r.status==='active' ? 'paused' : 'active'; saveDB(db2);
+      addLog('info','Правило цены '+(r.status==='active'?'включено':'приостановлено'), scopeName(r));
+      renderRules(); renderKpis();
+    }));
+    document.querySelectorAll('[data-del-rule]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-del-rule');
+      OzonBot.confirmDialog('Удалить правило?','Действие необратимо. Товары, попадавшие под это правило, потеряют защиту минимальной цены.','Удалить', ()=>{
+        const db2 = getDB(); db2.pricingRules = db2.pricingRules.filter(x=>x.id!==id); saveDB(db2);
+        addLog('warn','Правило цены удалено');
+        OzonBot.toast('success','Удалено','');
+        renderRules(); renderKpis();
+      });
+    }));
+  }
+  function scopeName(r){ return r.scope==='all' ? 'все товары' : r.scopeValue; }
+
+  function renderLog(){
+    const db = getDB();
+    document.getElementById('log-tbody').innerHTML = db.priceLog.map(l=>{
+      const diff = l.after - l.before;
+      return '<tr><td class="cell-muted">'+l.time+'</td><td class="cell-strong">'+OzonBot.escapeHtml(l.product)+'</td>' +
+        '<td class="cell-num">'+fmtMoney(l.before)+'</td><td class="cell-num" style="font-weight:700;">'+fmtMoney(l.after)+'</td>' +
+        '<td class="cell-num" style="color:'+(diff>=0?'var(--success)':'var(--danger)')+';font-weight:700;">'+(diff>=0?'+':'')+fmtMoney(diff)+'</td>' +
+        '<td>'+reasonBadge(l.reason)+'</td></tr>';
+    }).join('');
+  }
+  function reasonBadge(reason){
+    const map = {'Акция':'purple','Защита мин.цены':'red','Автоподъём под акцию':'orange','Ручное изменение':'gray','Правило: % от текущей':'blue'};
+    return '<span class="badge '+(map[reason]||'gray')+'">'+reason+'</span>';
+  }
+
+  /* ---------------- МАСТЕР ДОБАВЛЕНИЯ ПРАВИЛА ---------------- */
+  document.getElementById('btn-add-rule').addEventListener('click', ()=>{
+    const db = getDB();
+    const categories = [...new Set(db.products.map(p=>p.category))];
+    OzonBot.openWizard({
+      title:'Новое правило цены', wide:true, finishLabel:'Создать правило',
+      steps:[
+        { label:'Область действия',
+          render:(s)=> '' +
+            '<span class="field-title">На что распространяется правило</span>' +
+            '<div class="form-row thirds">' +
+              optCard('scope','all','Все товары', 'Применить ко всему каталогу', 'boxes') +
+              optCard('scope','category','Категория', 'Выбрать одну категорию товаров', 'list') +
+              optCard('scope','sku','Выбранные SKU', 'Точечный список товаров', 'target') +
+            '</div>' +
+            '<div id="scope-detail" style="margin-top:16px;"></div>',
+          onMount:(s)=>{
+            wireOptCards('scope', (v)=>{ s.scope=v; renderScopeDetail(); });
+            s.scope = s.scope || 'all';
+            markSelected('scope', s.scope);
+            renderScopeDetail();
+            function renderScopeDetail(){
+              const wrap = document.getElementById('scope-detail');
+              if(s.scope==='category'){
+                wrap.innerHTML = '<div class="field"><label>Категория</label><select id="w-cat">'+categories.map(c=>'<option '+(s.scopeValue===c?'selected':'')+'>'+c+'</option>').join('')+'</select></div>';
+                document.getElementById('w-cat').addEventListener('change', e=> s.scopeValue = e.target.value);
+                s.scopeValue = s.scopeValue || categories[0];
+              } else if(s.scope==='sku'){
+                wrap.innerHTML = '<span class="field-title">Выберите товары</span><div class="pick-list">'+db.products.map(p=>'<label class="pick-row"><input type="checkbox" value="'+p.id+'" '+((s.skuList||[]).includes(p.id)?'checked':'')+'><div class="pi"><b>'+p.article+'</b><span>'+p.sku+'</span></div><div class="pr">'+fmtMoney(p.price)+'</div></label>').join('')+'</div>';
+                wrap.querySelectorAll('input[type=checkbox]').forEach(c=> c.addEventListener('change', ()=>{
+                  s.skuList = [...wrap.querySelectorAll('input:checked')].map(x=>x.value);
+                }));
+              } else { wrap.innerHTML=''; s.scopeValue=''; }
+            }
+          },
+          validate:(s)=>{
+            if(!s.scope) return 'Выберите область действия';
+            if(s.scope==='sku' && !(s.skuList&&s.skuList.length)) return 'Выберите хотя бы один товар';
+            return null;
+          }
+        },
+        { label:'Минимальная цена',
+          render:(s)=> '' +
+            '<span class="field-title">Способ задания минимальной цены</span>' +
+            '<div class="seg" id="w-method">' +
+              '<button data-v="percent_cost" class="'+(s.method==='percent_cost'||!s.method?'active':'')+'">% от закупки</button>' +
+              '<button data-v="percent_current" class="'+(s.method==='percent_current'?'active':'')+'">% от текущей</button>' +
+              '<button data-v="fixed" class="'+(s.method==='fixed'?'active':'')+'">Фикс. сумма</button>' +
+            '</div>' +
+            '<div class="field" style="margin-top:16px;"><label id="w-val-label">Минимальная наценка, %</label><input id="w-val" type="number" value="'+(s.value||15)+'"></div>' +
+            '<div class="field-desc">Если реальная цена окажется ниже этого порога, сработает защита.</div>',
+          onMount:(s)=>{
+            s.method = s.method || 'percent_cost';
+            const seg = document.getElementById('w-method');
+            const lbl = document.getElementById('w-val-label');
+            function setLbl(){ lbl.textContent = s.method==='fixed' ? 'Минимальная цена, ₽' : 'Минимальный процент, %'; }
+            setLbl();
+            seg.querySelectorAll('button').forEach(b=> b.addEventListener('click', ()=>{
+              seg.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+              b.classList.add('active'); s.method = b.getAttribute('data-v'); setLbl();
+            }));
+            document.getElementById('w-val').addEventListener('input', e=> s.value = +e.target.value);
+            s.value = s.value || 15;
+          },
+          validate:(s)=>{ if(!s.value || s.value<=0) return 'Укажите значение больше нуля'; return null; }
+        },
+        { label:'Поведение при риске',
+          render:(s)=> '' +
+            '<div class="checkline"><input type="checkbox" id="w-protect" '+(s.protect!==false?'checked':'')+'><div class="lbl">Не давать цене опускаться ниже минимальной<div class="d">Любое ручное изменение или скидка, уводящая цену за минимум, будет заблокирована</div></div></div>' +
+            '<div class="checkline"><input type="checkbox" id="w-autoraise" '+(s.autoRaise?'checked':'')+'><div class="lbl">Автоматически поднимать цену перед акцией<div class="d">Если для участия в акции нужна скидка X% — бот заранее увеличит базовую цену так, чтобы итоговая цена после скидки не ушла ниже минимальной</div></div></div>' +
+            '<div class="calc-box" style="margin-top:16px;"><div class="calc-line"><span class="l">Пример: закупка</span><span class="v">1 000 ₽</span></div><div class="calc-line"><span class="l">Мин.цена по правилу</span><span class="v" id="w-example-min">—</span></div><div class="calc-line"><span class="l">Скидка в акции 20%</span><span class="v">−20%</span></div><div class="calc-line total"><span class="l">Нужная базовая цена</span><span class="v" id="w-example-base">—</span></div></div>',
+          onMount:(s)=>{
+            document.getElementById('w-protect').addEventListener('change', e=> s.protect = e.target.checked);
+            document.getElementById('w-autoraise').addEventListener('change', e=> s.autoRaise = e.target.checked);
+            s.protect = s.protect!==false;
+            const base = 1000;
+            const min = s.method==='fixed' ? s.value : s.method==='percent_cost' ? base*(1+s.value/100) : base*1.1;
+            document.getElementById('w-example-min').textContent = fmtMoney(Math.round(min));
+            document.getElementById('w-example-base').textContent = fmtMoney(Math.round(min/0.8));
+          }
+        },
+        { label:'Подтверждение',
+          render:(s)=> '' +
+            '<div class="calc-box">' +
+              '<div class="calc-line"><span class="l">Область действия</span><span class="v">'+(s.scope==='all'?'Все товары':s.scope==='category'?s.scopeValue:(s.skuList||[]).length+' SKU')+'</span></div>' +
+              '<div class="calc-line"><span class="l">Способ расчёта мин.цены</span><span class="v">'+METHOD_LABEL[s.method]+'</span></div>' +
+              '<div class="calc-line"><span class="l">Значение</span><span class="v">'+(s.method==='fixed'?fmtMoney(s.value):s.value+'%')+'</span></div>' +
+              '<div class="calc-line"><span class="l">Защита от снижения</span><span class="v">'+(s.protect?'включена':'выключена')+'</span></div>' +
+              '<div class="calc-line"><span class="l">Автоподъём под акции</span><span class="v">'+(s.autoRaise?'включён':'выключен')+'</span></div>' +
+            '</div>' +
+            '<div class="risk-banner ok" style="margin-top:14px;">'+OzonBot.icon('checkCircle')+'<div>Правило будет применено при следующем цикле пересчёта цен.</div></div>'
+        }
+      ],
+      onFinish:(s)=>{
+        const db2 = getDB();
+        db2.pricingRules.push({
+          id:uid('r'), scope:s.scope, scopeValue: s.scope==='sku' ? (s.skuList||[]).join(',') : (s.scopeValue||''),
+          method:s.method, value:s.value, autoRaise:!!s.autoRaise, protect:s.protect!==false,
+          priority: db2.pricingRules.length+1, status:'active'
+        });
+        saveDB(db2);
+        addLog('ok','Создано новое правило цены', s.scope==='all'?'все товары':(s.scopeValue||(s.skuList||[]).length+' SKU'));
+        OzonBot.toast('success','Правило создано','Оно уже активно');
+        renderRules(); renderKpis();
+      }
+    });
+  });
+
+  function optCard(group, val, title, desc, ic){
+    return '<div class="optcard" data-group="'+group+'" data-val="'+val+'"><div class="check"></div><div class="oi">'+OzonBot.icon(ic)+'</div><h4>'+title+'</h4><p>'+desc+'</p></div>';
+  }
+  function wireOptCards(group, onPick){
+    document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(x=>x.classList.remove('selected'));
+        el.classList.add('selected');
+        onPick(el.getAttribute('data-val'));
+      });
+    });
+  }
+  function markSelected(group, val){
+    document.querySelectorAll('.optcard[data-group="'+group+'"]').forEach(x=> x.classList.toggle('selected', x.getAttribute('data-val')===val));
+  }
+
+  renderKpis(); renderRules(); renderLog();
+})();
+</script>
+</body>
+</html>

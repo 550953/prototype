@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>КГД Разборный — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Маршруты КГД Разборный</h3><div class="sub">Плечи доставки, тарифы и условия отгрузки на кросс-док</div></div>
+          <button class="btn btn-primary" id="btn-add-route"></button>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Маршрут</th><th>Плечо</th><th>Тариф</th><th>Мин. партия, шт</th><th>Статус</th><th style="text-align:right;">Действия</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  const KEY = 'razborny';
+  const NAVID = 'kgd-razborny';
+  OzonBot.initPage(NAVID, {title:'КГД Разборный', crumb:'Настройка маршрутов и тарифов кросс-дока'});
+  document.getElementById('btn-add-route').innerHTML = OzonBot.icon('plus')+' Добавить маршрут';
+
+  function list(){ const db = getDB(); return db.connectors.kgd[KEY]; }
+
+  function renderKpis(){
+    const rows = list();
+    const active = rows.filter(r=>r.status==='active').length;
+    const items = [
+      {label:'Маршрутов настроено', value:rows.length, icon:'route', cls:'blue'},
+      {label:'Активных', value:active, icon:'checkCircle', cls:'green'},
+      {label:'На паузе', value:rows.filter(r=>r.status==='paused').length, icon:'clock', cls:'orange'},
+      {label:'Отключено', value:rows.filter(r=>r.status==='off').length, icon:'xCircle', cls:'red'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function statusBadge(s){
+    if(s==='active') return '<span class="badge green">'+OzonBot.icon('checkCircle')+' активен</span>';
+    if(s==='paused') return '<span class="badge orange">'+OzonBot.icon('clock')+' на паузе</span>';
+    return '<span class="badge gray">отключён</span>';
+  }
+
+  function renderTable(){
+    const rows = list();
+    document.getElementById('tbody').innerHTML = rows.map(r=> '' +
+      '<tr><td class="cell-strong wrap" style="max-width:220px;">'+r.route+'</td>' +
+      '<td class="cell-muted">'+r.leg+'</td>' +
+      '<td><span class="badge blue">'+r.tariff+'</span></td>' +
+      '<td class="cell-num">'+r.minLot+'</td>' +
+      '<td>'+statusBadge(r.status)+'</td>' +
+      '<td><div class="row-actions"><button class="btn btn-sm" data-edit="'+r.id+'">Настроить</button><button class="btn btn-sm btn-icon-only" data-del="'+r.id+'">'+OzonBot.icon('trash')+'</button></div></td></tr>'
+    ).join('') || '<tr><td colspan="6"><div class="empty-state">Маршрутов пока нет</div></td></tr>';
+
+    document.querySelectorAll('[data-edit]').forEach(b=> b.addEventListener('click', ()=> openWizard(b.getAttribute('data-edit'))));
+    document.querySelectorAll('[data-del]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-del');
+      OzonBot.confirmDialog('Удалить маршрут?','Отгрузки по этому маршруту перестанут планироваться автоматически.','Удалить', ()=>{
+        const db = getDB(); db.connectors.kgd[KEY] = db.connectors.kgd[KEY].filter(x=>x.id!==id); saveDB(db);
+        addLog('warn','Маршрут удалён', 'КГД Разборный');
+        renderKpis(); renderTable();
+      });
+    }));
+  }
+
+  function openWizard(editId){
+    const db = getDB();
+    const existing = editId ? db.connectors.kgd[KEY].find(x=>x.id===editId) : null;
+    OzonBot.openWizard({
+      title: existing ? 'Настроить маршрут' : 'Новый маршрут КГД Разборный', finishLabel: existing ? 'Сохранить' : 'Добавить маршрут',
+      initialState: existing ? {...existing} : {leg:'Магистраль', tariff:'Стандарт', minLot:20, status:'active'},
+      steps:[
+        { label:'Маршрут',
+          render:(s)=> '' +
+            '<div class="field"><label>Откуда → куда</label><input id="w-route" value="'+(s.route||'')+'" placeholder="Например: Хоругвино → КГД Разборный"></div>' +
+            '<div class="field"><label>Тип плеча</label><select id="w-leg"><option '+(s.leg==='Магистраль'?'selected':'')+'>Магистраль</option><option '+(s.leg==='Подвоз'?'selected':'')+'>Подвоз</option></select></div>',
+          onMount:(s)=>{
+            document.getElementById('w-route').addEventListener('input', e=> s.route=e.target.value);
+            document.getElementById('w-leg').addEventListener('change', e=> s.leg=e.target.value);
+          },
+          validate:(s)=> !s.route ? 'Укажите маршрут' : null
+        },
+        { label:'Тариф и условия',
+          render:(s)=> '' +
+            '<div class="field"><label>Тариф</label><select id="w-tariff"><option '+(s.tariff==='Стандарт'?'selected':'')+'>Стандарт</option><option '+(s.tariff==='Экспресс'?'selected':'')+'>Экспресс</option><option '+(s.tariff==='Негабарит'?'selected':'')+'>Негабарит</option></select></div>' +
+            '<div class="field"><label>Минимальная партия, шт</label><input id="w-minlot" type="number" value="'+(s.minLot||20)+'"></div>' +
+            '<div class="checkline"><input type="checkbox" id="w-active" '+(s.status!=='off'?'checked':'')+'><div class="lbl">Маршрут активен</div></div>',
+          onMount:(s)=>{
+            document.getElementById('w-tariff').addEventListener('change', e=> s.tariff=e.target.value);
+            document.getElementById('w-minlot').addEventListener('input', e=> s.minLot=+e.target.value);
+            document.getElementById('w-active').addEventListener('change', e=> s.status=e.target.checked?'active':'off');
+          }
+        },
+        { label:'Подтверждение',
+          render:(s)=> '<div class="calc-box"><div class="calc-line"><span class="l">Маршрут</span><span class="v">'+s.route+'</span></div><div class="calc-line"><span class="l">Плечо</span><span class="v">'+s.leg+'</span></div><div class="calc-line"><span class="l">Тариф</span><span class="v">'+s.tariff+'</span></div><div class="calc-line"><span class="l">Мин. партия</span><span class="v">'+s.minLot+' шт</span></div></div>'
+        }
+      ],
+      onFinish:(s)=>{
+        const db2 = getDB();
+        if(existing){ Object.assign(existing, s); }
+        else db2.connectors.kgd[KEY].push({id:uid('k'), route:s.route, leg:s.leg, tariff:s.tariff, minLot:s.minLot, status:s.status||'active'});
+        saveDB(db2);
+        addLog('ok', existing?'Маршрут обновлён':'Добавлен новый маршрут', s.route);
+        OzonBot.toast('success','Сохранено', s.route);
+        renderKpis(); renderTable();
+      }
+    });
+  }
+
+  document.getElementById('btn-add-route').addEventListener('click', ()=> openWizard(null));
+  renderKpis(); renderTable();
+})();
+</script>
+</body>
+</html>

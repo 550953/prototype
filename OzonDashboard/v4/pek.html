@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ПЭК — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Тарифы ПЭК</h3><div class="sub">Направления и сроки доставки</div></div>
+          <button class="btn btn-primary" id="btn-new-request"></button>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Направление</th><th>Тариф</th><th>Срок доставки</th><th>Статус</th><th style="text-align:right;">Действия</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head"><h3>Заявки на забор груза</h3></div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>№</th><th>Адрес забора</th><th>Дата</th><th>Груз</th><th>Статус</th></tr></thead>
+            <tbody id="req-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('pek', {title:'ПЭК', crumb:'Тарифы и заявки на забор груза'});
+  document.getElementById('btn-new-request').innerHTML = OzonBot.icon('plus')+' Заявка на забор груза';
+
+  function statusBadge(s){
+    if(s==='active') return '<span class="badge green">'+OzonBot.icon('checkCircle')+' активен</span>';
+    return '<span class="badge orange">на паузе</span>';
+  }
+
+  function renderKpis(){
+    const db = getDB();
+    const rows = db.connectors.pek;
+    const items = [
+      {label:'Тарифов подключено', value:rows.length, icon:'truck', cls:'blue'},
+      {label:'Активных направлений', value:rows.filter(r=>r.status==='active').length, icon:'route', cls:'green'},
+      {label:'Заявок в этом месяце', value:(db.pekRequests||[]).length, icon:'list', cls:'purple'},
+      {label:'В пути', value:(db.pekRequests||[]).filter(r=>r.status==='transit').length, icon:'clock', cls:'orange'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function renderTable(){
+    const db = getDB();
+    document.getElementById('tbody').innerHTML = db.connectors.pek.map(r=> '' +
+      '<tr><td class="cell-strong">'+r.route+'</td><td><span class="badge blue">'+r.tariff+'</span></td><td class="cell-muted">'+r.transit+'</td><td>'+statusBadge(r.status)+'</td>' +
+      '<td><div class="row-actions"><button class="btn btn-sm btn-icon-only" data-toggle="'+r.id+'">'+OzonBot.icon('refresh')+'</button></div></td></tr>'
+    ).join('');
+    document.querySelectorAll('[data-toggle]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-toggle');
+      const db2 = getDB(); const r = db2.connectors.pek.find(x=>x.id===id);
+      r.status = r.status==='active'?'paused':'active'; saveDB(db2);
+      addLog('info','Тариф ПЭК '+(r.status==='active'?'включён':'приостановлен'), r.route);
+      renderKpis(); renderTable();
+    }));
+  }
+
+  function renderRequests(){
+    const db = getDB();
+    const rows = db.pekRequests||[];
+    const map = {new:'<span class="badge blue">новая</span>', transit:'<span class="badge orange">в пути</span>', done:'<span class="badge green">доставлено</span>'};
+    document.getElementById('req-tbody').innerHTML = rows.map((r,i)=> '<tr><td class="cell-num">#'+(i+1)+'</td><td class="wrap" style="max-width:260px;">'+r.address+'</td><td class="cell-muted">'+r.date+'</td><td>'+r.cargo+'</td><td>'+(map[r.status]||map.new)+'</td></tr>').join('') || '<tr><td colspan="5"><div class="empty-state">Заявок пока нет</div></td></tr>';
+  }
+
+  document.getElementById('btn-new-request').addEventListener('click', ()=>{
+    OzonBot.openWizard({
+      title:'Заявка на забор груза', finishLabel:'Создать заявку',
+      initialState:{date:new Date().toISOString().slice(0,10)},
+      steps:[
+        { label:'Адрес и груз',
+          render:(s)=> '<div class="field"><label>Адрес забора</label><input id="w-addr" value="'+(s.address||'')+'" placeholder="Город, улица, дом"></div><div class="field"><label>Описание груза</label><input id="w-cargo" value="'+(s.cargo||'')+'" placeholder="Например: 4 коробки, до 120 кг"></div>',
+          onMount:(s)=>{ document.getElementById('w-addr').addEventListener('input', e=> s.address=e.target.value); document.getElementById('w-cargo').addEventListener('input', e=> s.cargo=e.target.value); },
+          validate:(s)=> (!s.address||!s.cargo) ? 'Заполните адрес и описание груза' : null
+        },
+        { label:'Дата и тариф',
+          render:(s)=>{
+            const db = getDB();
+            return '<div class="field"><label>Дата забора</label><input id="w-date" type="date" value="'+s.date+'"></div><div class="field"><label>Тариф</label><select id="w-tariff">'+db.connectors.pek.map(r=>'<option value="'+r.id+'">'+r.route+' — '+r.tariff+'</option>').join('')+'</select></div>';
+          },
+          onMount:(s)=>{ document.getElementById('w-date').addEventListener('input', e=> s.date=e.target.value); document.getElementById('w-tariff').addEventListener('change', e=> s.tariffId=e.target.value); }
+        },
+        { label:'Подтверждение',
+          render:(s)=> '<div class="calc-box"><div class="calc-line"><span class="l">Адрес</span><span class="v">'+s.address+'</span></div><div class="calc-line"><span class="l">Груз</span><span class="v">'+s.cargo+'</span></div><div class="calc-line"><span class="l">Дата</span><span class="v">'+s.date+'</span></div></div>'
+        }
+      ],
+      onFinish:(s)=>{
+        const db2 = getDB();
+        db2.pekRequests = db2.pekRequests||[];
+        db2.pekRequests.unshift({address:s.address, cargo:s.cargo, date:s.date, status:'new'});
+        saveDB(db2);
+        addLog('ok','Создана заявка на забор груза', s.address);
+        OzonBot.toast('success','Заявка создана', 'ПЭК свяжется для подтверждения времени');
+        renderKpis(); renderRequests();
+      }
+    });
+  });
+
+  renderKpis(); renderTable(); renderRequests();
+})();
+</script>
+</body>
+</html>

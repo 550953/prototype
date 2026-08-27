@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Коннекторы курьер — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card card-pad">
+        <div class="section-title" style="margin-top:0;">Курьерские службы</div>
+        <div class="section-desc">Подключите службу, чтобы бот мог автоматически создавать отправления</div>
+        <div class="connector-grid" id="grid"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('kurier', {title:'Коннекторы курьер', crumb:'Интеграции с курьерскими службами'});
+
+  function renderKpis(){
+    const rows = getDB().connectors.couriers;
+    const items = [
+      {label:'Служб доступно', value:rows.length, icon:'plug', cls:'blue'},
+      {label:'Подключено', value:rows.filter(r=>r.connected).length, icon:'checkCircle', cls:'green'},
+      {label:'Не подключено', value:rows.filter(r=>!r.connected).length, icon:'xCircle', cls:'red'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function initials(name){ return name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+
+  function renderGrid(){
+    const rows = getDB().connectors.couriers;
+    document.getElementById('grid').innerHTML = rows.map(c=> '' +
+      '<div class="connector-card">' +
+        '<div class="chd"><div class="cico">'+initials(c.name)+'</div><div><h4>'+c.name+'</h4><div class="cstat">'+(c.connected?'Подключено':'Не подключено')+'</div></div></div>' +
+        '<div class="crow"><span>Тариф</span><b>'+c.tariff+'</b></div>' +
+        '<div class="crow"><span>API-ключ</span><b>'+(c.apiKey||'—')+'</b></div>' +
+        '<div class="cft">' +
+          (c.connected
+            ? '<button class="btn btn-sm" data-configure="'+c.id+'">Настроить</button><button class="btn btn-sm btn-danger" data-disconnect="'+c.id+'">Отключить</button>'
+            : '<button class="btn btn-sm btn-primary btn-block" data-connect="'+c.id+'">Подключить</button>') +
+        '</div>' +
+      '</div>'
+    ).join('');
+
+    document.querySelectorAll('[data-connect],[data-configure]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-connect')||this.getAttribute('data-configure');
+      openConfigModal(id);
+    }));
+    document.querySelectorAll('[data-disconnect]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-disconnect');
+      const db = getDB(); const c = db.connectors.couriers.find(x=>x.id===id);
+      OzonBot.confirmDialog('Отключить '+c.name+'?','Бот перестанет создавать отправления через эту службу.','Отключить', ()=>{
+        c.connected = false; c.apiKey=''; saveDB(db);
+        addLog('warn','Курьерская служба отключена', c.name);
+        renderKpis(); renderGrid();
+      });
+    }));
+  }
+
+  function openConfigModal(id){
+    const db = getDB();
+    const c = db.connectors.couriers.find(x=>x.id===id);
+    OzonBot.openModal({
+      title:(c.connected?'Настроить':'Подключить')+' '+c.name,
+      body:'<div class="field"><label>API-ключ / токен</label><input id="cc-key" value="'+(c.apiKey||'')+'" placeholder="Вставьте ключ из личного кабинета '+c.name+'"></div><div class="field"><label>Тариф по умолчанию</label><input id="cc-tariff" value="'+(c.tariff==='—'?'':c.tariff)+'" placeholder="Например: Дверь-дверь"></div>',
+      footer:[{label:'Отмена', cls:'btn-ghost', close:true},{label:'Сохранить', cls:'btn-primary', action:()=>{
+        const key = document.getElementById('cc-key').value.trim();
+        if(!key){ OzonBot.toast('error','Укажите API-ключ',''); return; }
+        c.apiKey = key; c.tariff = document.getElementById('cc-tariff').value.trim()||'Стандарт'; c.connected = true;
+        saveDB(db);
+        addLog('ok', 'Служба подключена: '+c.name);
+        OzonBot.toast('success', c.name, 'Подключено и готово к работе');
+        OzonBot.closeModal(); renderKpis(); renderGrid();
+      }}]
+    });
+  }
+
+  renderKpis(); renderGrid();
+})();
+</script>
+</body>
+</html>

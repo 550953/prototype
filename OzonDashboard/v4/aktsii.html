@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Акции — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Доступные акции Ozon</h3><div class="sub">Данные обновляются вместе с общей синхронизацией</div></div>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Акция</th><th>Период</th><th>Требуемая скидка</th><th>Товаров участвует</th><th>Статус</th><th style="text-align:right;">Действия</th></tr></thead>
+            <tbody id="promo-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+          <div><h3>Товары в текущих акциях</h3><div class="sub">Контроль риска ухода ниже минимальной цены</div></div>
+          <button class="btn btn-primary" id="btn-add-participation"></button>
+        </div>
+        <div class="table-wrap">
+          <table class="dt">
+            <thead><tr><th>Товар</th><th>Акция</th><th>Текущая цена</th><th>Плановая цена в акции</th><th>Мин. цена</th><th>Риск</th><th>Автоподъём</th><th>Авто-выход при риске</th><th style="text-align:right;"></th></tr></thead>
+            <tbody id="part-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('akcii', {title:'Акции', crumb:'Участие в акциях с защитой минимальной цены'});
+  document.getElementById('btn-add-participation').innerHTML = OzonBot.icon('plus')+' Добавить участие';
+
+  function statusBadge(s){
+    if(s==='active') return '<span class="badge green">'+OzonBot.icon('checkCircle')+' идёт</span>';
+    if(s==='upcoming') return '<span class="badge orange">'+OzonBot.icon('clock')+' скоро</span>';
+    return '<span class="badge gray">завершена</span>';
+  }
+
+  function renderKpis(){
+    const db = getDB();
+    const active = db.promotions.filter(p=>p.status==='active').length;
+    const parts = db.promoParticipations.length;
+    const risky = db.promoParticipations.filter(pp=>{ const p=db.products.find(x=>x.id===pp.productId); return p && p.minPrice && pp.plannedPrice<p.minPrice; }).length;
+    const items = [
+      {label:'Активных акций', value:active, icon:'percent', cls:'purple'},
+      {label:'Товаров в акциях', value:parts, icon:'box', cls:'blue'},
+      {label:'Риск ниже мин.цены', value:risky, icon:'alert', cls:'red'},
+      {label:'С автоподъёмом цены', value:db.promoParticipations.filter(pp=>pp.autoRaise).length, icon:'zap', cls:'green'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=>'<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div><div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>').join('');
+  }
+
+  function renderPromotions(){
+    const db = getDB();
+    document.getElementById('promo-tbody').innerHTML = db.promotions.map(pr=>{
+      const count = db.promoParticipations.filter(pp=>pp.promotionId===pr.id).length;
+      return '<tr><td class="cell-strong">'+pr.name+'</td><td class="cell-muted">'+pr.period+'</td>' +
+        '<td class="cell-num">'+(pr.requiredDiscount?'от '+pr.requiredDiscount+'%':'—')+'</td>' +
+        '<td class="cell-num">'+count+'</td><td>'+statusBadge(pr.status)+'</td>' +
+        '<td><div class="row-actions"><button class="btn btn-sm" data-join="'+pr.id+'">Добавить товары</button></div></td></tr>';
+    }).join('');
+    document.querySelectorAll('[data-join]').forEach(b=> b.addEventListener('click', ()=> openWizardFor(b.getAttribute('data-join'))));
+  }
+
+  function renderParticipations(){
+    const db = getDB();
+    document.getElementById('part-tbody').innerHTML = db.promoParticipations.map(pp=>{
+      const p = db.products.find(x=>x.id===pp.productId);
+      const pr = db.promotions.find(x=>x.id===pp.promotionId);
+      if(!p||!pr) return '';
+      const risky = p.minPrice && pp.plannedPrice < p.minPrice;
+      return '<tr>' +
+        '<td class="cell-strong wrap" style="max-width:180px;">'+OzonBot.escapeHtml(p.article)+'</td>' +
+        '<td class="wrap" style="max-width:160px;">'+pr.name+'</td>' +
+        '<td class="cell-num">'+fmtMoney(p.price)+'</td>' +
+        '<td class="cell-num '+(risky?'risk-bad':'risk-ok')+'" style="font-weight:700;">'+fmtMoney(pp.plannedPrice)+'</td>' +
+        '<td class="cell-num cell-muted">'+(p.minPrice?fmtMoney(p.minPrice):'—')+'</td>' +
+        '<td>'+OzonBot.riskBadge(pp.plannedPrice, p.minPrice)+'</td>' +
+        '<td><button class="switch small '+(pp.autoRaise?'on':'')+'" data-toggle="autoRaise:'+pp.id+'"></button></td>' +
+        '<td><button class="switch small '+(pp.autoExit?'on':'')+'" data-toggle="autoExit:'+pp.id+'"></button></td>' +
+        '<td><div class="row-actions"><button class="btn btn-sm btn-icon-only" data-remove="'+pp.id+'">'+OzonBot.icon('trash')+'</button></div></td>' +
+      '</tr>';
+    }).join('') || '<tr><td colspan="9"><div class="empty-state">Нет товаров в акциях — нажмите «Добавить участие»</div></td></tr>';
+
+    document.querySelectorAll('[data-toggle]').forEach(b=> b.addEventListener('click', function(){
+      const [field, id] = this.getAttribute('data-toggle').split(':');
+      const db2 = getDB(); const pp = db2.promoParticipations.find(x=>x.id===id);
+      pp[field] = !pp[field]; saveDB(db2);
+      addLog('info', field==='autoRaise' ? ('Автоподъём цены '+(pp.autoRaise?'включён':'выключен')) : ('Авто-выход при риске '+(pp.autoExit?'включён':'выключен')));
+      renderParticipations();
+    }));
+    document.querySelectorAll('[data-remove]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-remove');
+      const db2 = getDB(); db2.promoParticipations = db2.promoParticipations.filter(x=>x.id!==id); saveDB(db2);
+      addLog('info','Товар исключён из акции');
+      renderKpis(); renderParticipations(); renderPromotions();
+    }));
+  }
+
+  /* ---------------- МАСТЕР УЧАСТИЯ В АКЦИИ ---------------- */
+  function openWizardFor(promoId){
+    const db = getDB();
+    OzonBot.openWizard({
+      title:'Добавить участие в акции', wide:true, finishLabel:'Добавить в акцию',
+      initialState:{promoId: promoId||''},
+      steps:[
+        { label:'Акция',
+          render:(s)=> '<span class="field-title">Выберите акцию</span><div class="pick-list">'+db.promotions.map(pr=>'<label class="pick-row"><input type="radio" name="w-promo" value="'+pr.id+'" '+(s.promoId===pr.id?'checked':'')+'><div class="pi"><b>'+pr.name+'</b><span>'+pr.period+' · требуется скидка от '+pr.requiredDiscount+'%</span></div></label>').join('')+'</div>',
+          onMount:(s)=>{ document.querySelectorAll('input[name=w-promo]').forEach(r=> r.addEventListener('change', e=> s.promoId=e.target.value)); },
+          validate:(s)=> !s.promoId ? 'Выберите акцию' : null
+        },
+        { label:'Товары',
+          render:(s)=> '<span class="field-title">Выберите товары для участия</span><div class="pick-list">'+db.products.map(p=>'<label class="pick-row"><input type="checkbox" value="'+p.id+'" '+((s.skus||[]).includes(p.id)?'checked':'')+'><div class="pi"><b>'+p.article+'</b><span>'+p.sku+' · '+fmtMoney(p.price)+'</span></div><div class="pr">'+(p.minPrice?'мин '+fmtMoney(p.minPrice):'без мин.цены')+'</div></label>').join('')+'</div>',
+          onMount:(s)=>{
+            document.querySelectorAll('.pick-list input[type=checkbox]').forEach(c=> c.addEventListener('change', ()=>{
+              s.skus = [...document.querySelectorAll('.pick-list input:checked')].map(x=>x.value);
+            }));
+          },
+          validate:(s)=> !(s.skus&&s.skus.length) ? 'Выберите хотя бы один товар' : null
+        },
+        { label:'Цена и защита',
+          render:(s)=>{
+            const promo = db.promotions.find(p=>p.id===s.promoId);
+            return '<span class="field-title">Настройка цены под акцию «'+promo.name+'»</span>' +
+              '<div class="checkline"><input type="checkbox" id="w-autoraise" '+(s.autoRaise!==false?'checked':'')+'><div class="lbl">Автоматически поднять цену перед акцией<div class="d">Чтобы после скидки '+promo.requiredDiscount+'% цена не ушла ниже минимальной</div></div></div>' +
+              '<div class="checkline"><input type="checkbox" id="w-autoexit" '+(s.autoExit!==false?'checked':'')+'><div class="lbl">Автоматически выйти из акции при риске<div class="d">Если защита цены всё равно не спасает — бот уберёт товар из акции</div></div></div>' +
+              '<div id="w-preview" style="margin-top:16px;"></div>';
+          },
+          onMount:(s)=>{
+            document.getElementById('w-autoraise').addEventListener('change', e=>{ s.autoRaise=e.target.checked; paintPreview(s); });
+            document.getElementById('w-autoexit').addEventListener('change', e=>{ s.autoExit=e.target.checked; });
+            s.autoRaise = s.autoRaise!==false; s.autoExit = s.autoExit!==false;
+            paintPreview(s);
+          }
+        },
+        { label:'Подтверждение',
+          render:(s)=>{
+            const promo = db.promotions.find(p=>p.id===s.promoId);
+            return '<div class="calc-box">' +
+              '<div class="calc-line"><span class="l">Акция</span><span class="v">'+promo.name+'</span></div>' +
+              '<div class="calc-line"><span class="l">Товаров добавляется</span><span class="v">'+(s.skus||[]).length+'</span></div>' +
+              '<div class="calc-line"><span class="l">Автоподъём цены</span><span class="v">'+(s.autoRaise?'включён':'выключен')+'</span></div>' +
+              '<div class="calc-line"><span class="l">Авто-выход при риске</span><span class="v">'+(s.autoExit?'включён':'выключен')+'</span></div>' +
+              '</div><div class="risk-banner ok" style="margin-top:14px;">'+OzonBot.icon('checkCircle')+'<div>Бот пересчитает плановые цены и применит их при следующей синхронизации.</div></div>';
+          }
+        }
+      ],
+      onFinish:(s)=>{
+        const db2 = getDB();
+        const promo = db2.promotions.find(p=>p.id===s.promoId);
+        (s.skus||[]).forEach(id=>{
+          const p = db2.products.find(x=>x.id===id);
+          let planned = Math.round(p.price*(1-promo.requiredDiscount/100));
+          if(p.minPrice && planned < p.minPrice && s.autoRaise){
+            const neededBase = Math.ceil(p.minPrice/(1-promo.requiredDiscount/100));
+            p.price = neededBase;
+            planned = p.minPrice;
+            db2.priceLog.unshift({time: nowTime(), date: todayLabel(), product:p.article, before:p.price, after:neededBase, reason:'Автоподъём под акцию'});
+          }
+          p.inAction = true;
+          const exists = db2.promoParticipations.find(pp=>pp.productId===id && pp.promotionId===s.promoId);
+          if(exists){ exists.plannedPrice=planned; exists.autoRaise=s.autoRaise; exists.autoExit=s.autoExit; }
+          else db2.promoParticipations.push({id:uid('pp'), promotionId:s.promoId, productId:id, plannedPrice:planned, autoRaise:s.autoRaise, autoExit:s.autoExit});
+        });
+        saveDB(db2);
+        addLog('ok','Товары добавлены в акцию', promo.name+' · '+(s.skus||[]).length+' шт.');
+        OzonBot.toast('success','Готово', 'Добавлено в акцию «'+promo.name+'»');
+        renderKpis(); renderPromotions(); renderParticipations();
+      }
+    });
+  }
+
+  function paintPreview(s){
+    const box = document.getElementById('w-preview');
+    if(!box) return;
+    const db = getDB();
+    const promo = db.promotions.find(p=>p.id===s.promoId);
+    const rows = (s.skus||[]).slice(0,5).map(id=>{
+      const p = db.products.find(x=>x.id===id);
+      const planned = Math.round(p.price*(1-promo.requiredDiscount/100));
+      const risky = p.minPrice && planned < p.minPrice;
+      return '<div class="calc-line"><span class="l">'+p.article+'</span><span class="v '+(risky?(s.autoRaise?'risk-ok':'risk-bad'):'risk-ok')+'">'+fmtMoney(planned)+(risky?(s.autoRaise?' (после подъёма → '+fmtMoney(p.minPrice)+')':' — риск!'):'')+'</span></div>';
+    }).join('');
+    box.innerHTML = '<span class="field-title">Пересчёт цены (скидка '+promo.requiredDiscount+'%)</span><div class="calc-box">'+(rows||'<div class="calc-line"><span class="l">Выберите товары на предыдущем шаге</span></div>')+'</div>';
+  }
+
+  document.getElementById('btn-add-participation').addEventListener('click', ()=> openWizardFor(''));
+
+  renderKpis(); renderPromotions(); renderParticipations();
+})();
+</script>
+</body>
+</html>

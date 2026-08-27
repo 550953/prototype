@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Товары — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid" style="grid-template-columns:repeat(4,1fr);"></div>
+
+      <div class="card">
+        <div class="card-head" style="flex-wrap:wrap; gap:12px;">
+          <div><h3>Каталог товаров</h3><div class="sub" id="count-sub">— позиций</div></div>
+        </div>
+
+        <div style="padding:16px 20px 0;">
+          <div class="toolbar" style="justify-content:space-between; margin-bottom:14px;">
+            <div class="toolbar">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="f-search" placeholder="Поиск по артикулу, SKU или названию…">
+              </div>
+              <select class="select-box" id="f-visibility">
+                <option value="ALL">Все товары</option>
+                <option value="ON">Только активные</option>
+                <option value="OFF">Только скрытые</option>
+                <option value="RISK">Риск ниже мин.цены</option>
+                <option value="ACTION">Участвуют в акции</option>
+              </select>
+            </div>
+            <div class="toolbar">
+              <button class="btn" id="btn-export"></button>
+              <button class="btn btn-primary" id="btn-refresh"></button>
+            </div>
+          </div>
+
+          <div class="bulkbar" id="bulkbar">
+            <span id="bulk-count">Выбрано: 0</span>
+            <span class="sp"></span>
+            <button class="btn btn-sm" id="bulk-boost">Изменить бустинг</button>
+            <button class="btn btn-sm" id="bulk-action">Добавить в акцию</button>
+            <button class="btn btn-sm btn-ghost" id="bulk-clear">Снять выделение</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="dt">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="chk-all"></th>
+                <th>Статус</th>
+                <th>Артикул</th>
+                <th>SKU</th>
+                <th>Product ID</th>
+                <th>Название</th>
+                <th>Цена</th>
+                <th>Мин. цена</th>
+                <th>Старая цена</th>
+                <th>Marketing Price</th>
+                <th>Цвет индекс</th>
+                <th>Бустинг тек.</th>
+                <th>Сум. бустинг</th>
+                <th style="text-align:right;">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="page-info">Показано 0 из 0</span>
+          <div class="pages" id="pages"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('tovary', {title:'Товары', crumb:'Каталог, цены и мин.цены по всем SKU'});
+
+  let filtered = [];
+  let selected = new Set();
+  let page = 1;
+  const PAGE_SIZE = 8;
+
+  document.getElementById('btn-export').innerHTML = OzonBot.icon('download')+' Экспорт в Excel';
+  document.getElementById('btn-refresh').innerHTML = OzonBot.icon('refresh')+' Обновить';
+
+  function riskCount(){
+    return getDB().products.filter(p=> p.minPrice && p.price < p.minPrice).length;
+  }
+  function renderKpis(){
+    const db = getDB();
+    const inAction = db.products.filter(p=>p.inAction).length;
+    const risk = riskCount();
+    const items = [
+      {label:'Всего товаров', value:db.products.length, icon:'box', cls:'blue'},
+      {label:'Активных', value:db.products.filter(p=>p.status).length, icon:'checkCircle', cls:'green'},
+      {label:'В акциях', value:inAction, icon:'percent', cls:'purple'},
+      {label:'Ниже мин. цены', value:risk, icon:'alert', cls:'red'}
+    ];
+    document.getElementById('kpi-grid').innerHTML = items.map(it=> '' +
+      '<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon '+it.cls+'">'+OzonBot.icon(it.icon)+'</div></div>' +
+      '<div class="kpi-label">'+it.label+'</div><div class="kpi-value">'+it.value+'</div></div>'
+    ).join('');
+  }
+
+  function applyFilters(){
+    const db = getDB();
+    const q = document.getElementById('f-search').value.trim().toLowerCase();
+    const vis = document.getElementById('f-visibility').value;
+    filtered = db.products.filter(p=>{
+      if(q && !(p.article.toLowerCase().includes(q) || p.sku.includes(q) || p.name.toLowerCase().includes(q))) return false;
+      if(vis==='ON' && !p.status) return false;
+      if(vis==='OFF' && p.status) return false;
+      if(vis==='RISK' && !(p.minPrice && p.price < p.minPrice)) return false;
+      if(vis==='ACTION' && !p.inAction) return false;
+      return true;
+    });
+    page = 1;
+    renderTable();
+  }
+
+  function renderTable(){
+    const start = (page-1)*PAGE_SIZE;
+    const rows = filtered.slice(start, start+PAGE_SIZE);
+    document.getElementById('count-sub').textContent = filtered.length+' позиций найдено';
+    document.getElementById('tbody').innerHTML = rows.map(p=>{
+      const risk = p.minPrice && p.price < p.minPrice;
+      return '<tr data-id="'+p.id+'">' +
+        '<td><input type="checkbox" class="row-chk" '+(selected.has(p.id)?'checked':'')+'></td>' +
+        '<td><button class="switch small '+(p.status?'on':'')+'" data-toggle-status="'+p.id+'"></button></td>' +
+        '<td class="cell-strong">'+OzonBot.escapeHtml(p.article)+'</td>' +
+        '<td class="cell-num">'+p.sku+'</td>' +
+        '<td class="cell-num cell-muted">'+p.productId+'</td>' +
+        '<td class="wrap" style="max-width:220px;">'+OzonBot.escapeHtml(p.name)+(p.inAction?' <span class="badge purple" style="margin-left:4px;">в акции</span>':'')+'</td>' +
+        '<td class="cell-num '+(risk?'risk-bad':'')+'" style="font-weight:700;">'+fmtMoney(p.price)+'</td>' +
+        '<td class="cell-num cell-muted">'+(p.minPrice?fmtMoney(p.minPrice):'—')+'</td>' +
+        '<td class="cell-num cell-muted">'+(p.oldPrice?fmtMoney(p.oldPrice):'—')+'</td>' +
+        '<td class="cell-num cell-muted">'+fmtMoney(p.marketingPrice)+'</td>' +
+        '<td>'+indexBadge(p.colorIndex)+'</td>' +
+        '<td class="cell-num">'+p.boostCurrent.toFixed(1)+'</td>' +
+        '<td class="cell-num">'+p.boostSum.toFixed(1)+'</td>' +
+        '<td><div class="row-actions">' +
+          '<button class="btn btn-sm btn-icon-only" data-edit="'+p.id+'" title="Редактировать">'+OzonBot.icon('edit')+'</button>' +
+          '</div></td>' +
+      '</tr>';
+    }).join('') || '<tr><td colspan="14"><div class="empty-state"><div class="ei">'+OzonBot.icon('box')+'</div><h4>Ничего не найдено</h4><p>Измените запрос или фильтр видимости</p></div></td></tr>';
+
+    renderPagination();
+    wireRowEvents();
+    updateBulkbar();
+  }
+
+  function indexBadge(idx){
+    if(idx==='WITH_INDEX') return '<span class="badge blue">WITH_INDEX</span>';
+    if(idx==='INDEXED') return '<span class="badge green">INDEXED</span>';
+    return '<span class="badge orange">WITHOUT_INDEX</span>';
+  }
+
+  function renderPagination(){
+    const total = Math.max(1, Math.ceil(filtered.length/PAGE_SIZE));
+    document.getElementById('page-info').textContent = 'Показано '+Math.min(filtered.length, PAGE_SIZE)+' из '+filtered.length;
+    let html='';
+    for(let i=1;i<=total;i++) html += '<button class="'+(i===page?'active':'')+'" data-page="'+i+'">'+i+'</button>';
+    document.getElementById('pages').innerHTML = html;
+    document.querySelectorAll('#pages button').forEach(b=> b.addEventListener('click', ()=>{ page = +b.getAttribute('data-page'); renderTable(); }));
+  }
+
+  function wireRowEvents(){
+    document.querySelectorAll('.row-chk').forEach(chk=>{
+      chk.addEventListener('change', function(){
+        const id = this.closest('tr').getAttribute('data-id');
+        if(this.checked) selected.add(id); else selected.delete(id);
+        updateBulkbar();
+      });
+    });
+    document.querySelectorAll('[data-toggle-status]').forEach(sw=>{
+      sw.addEventListener('click', function(){
+        const id = this.getAttribute('data-toggle-status');
+        const db = getDB();
+        const p = db.products.find(x=>x.id===id);
+        p.status = !p.status;
+        saveDB(db);
+        addLog(p.status?'ok':'info', 'Товар '+(p.status?'включён':'скрыт'), p.article);
+        renderKpis();
+        renderTable();
+      });
+    });
+    document.querySelectorAll('[data-edit]').forEach(b=>{
+      b.addEventListener('click', ()=> openEditModal(b.getAttribute('data-edit')));
+    });
+  }
+
+  function updateBulkbar(){
+    const bar = document.getElementById('bulkbar');
+    if(selected.size>0){ bar.classList.add('show'); document.getElementById('bulk-count').textContent = 'Выбрано: '+selected.size; }
+    else bar.classList.remove('show');
+  }
+
+  function openEditModal(id){
+    const db = getDB();
+    const p = db.products.find(x=>x.id===id);
+    const body = '' +
+      '<div class="form-row">' +
+        '<div class="field"><label>Артикул</label><input value="'+OzonBot.escapeHtml(p.article)+'" disabled></div>' +
+        '<div class="field"><label>SKU</label><input value="'+p.sku+'" disabled></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label>Цена, ₽</label><input id="em-price" type="number" value="'+p.price+'"></div>' +
+        '<div class="field"><label>Мин. цена, ₽</label><input id="em-minprice" type="number" value="'+p.minPrice+'"></div>' +
+      '</div>' +
+      '<div class="field" id="em-risk-wrap"></div>' +
+      '<div class="form-row">' +
+        '<div class="field"><label>Бустинг текущий, %</label><input id="em-boost" type="number" step="0.1" value="'+p.boostCurrent+'"></div>' +
+        '<div class="field"><label>Marketing Seller Price, ₽</label><input id="em-mkt" type="number" value="'+p.marketingPrice+'"></div>' +
+      '</div>' +
+      '<div class="checkline"><input type="checkbox" id="em-status" '+(p.status?'checked':'')+'><div class="lbl">Товар активен<div class="d">Отображается в выгрузке на Ozon</div></div></div>';
+
+    OzonBot.openModal({
+      title:'Редактировать товар', sub:p.name,
+      body,
+      footer:[
+        {label:'Отмена', cls:'btn-ghost', close:true},
+        {label:'Сохранить', cls:'btn-primary', action:()=> saveEdit(id)}
+      ],
+      onMount:()=>{
+        const upd = ()=>{
+          const price = +document.getElementById('em-price').value;
+          const min = +document.getElementById('em-minprice').value;
+          const wrap = document.getElementById('em-risk-wrap');
+          if(min && price < min){
+            wrap.innerHTML = '<div class="risk-banner bad">'+OzonBot.icon('alert')+'<div>Цена ниже минимальной на '+fmtMoney(min-price)+'. Бот заблокирует такое сохранение — поднимите цену либо снизьте мин.цену на странице «Цены».</div></div>';
+          } else {
+            wrap.innerHTML = '<div class="risk-banner ok">'+OzonBot.icon('checkCircle')+'<div>Цена в пределах допустимого диапазона.</div></div>';
+          }
+        };
+        document.getElementById('em-price').addEventListener('input', upd);
+        document.getElementById('em-minprice').addEventListener('input', upd);
+        upd();
+      }
+    });
+  }
+
+  function saveEdit(id){
+    const price = +document.getElementById('em-price').value;
+    const min = +document.getElementById('em-minprice').value;
+    if(min && price < min){
+      OzonBot.toast('error','Сохранение отклонено','Цена не может быть ниже минимальной — это нарушает правило защиты цены');
+      return;
+    }
+    const db = getDB();
+    const p = db.products.find(x=>x.id===id);
+    p.price = price; p.minPrice = min;
+    p.boostCurrent = +document.getElementById('em-boost').value;
+    p.marketingPrice = +document.getElementById('em-mkt').value;
+    p.status = document.getElementById('em-status').checked;
+    db.priceLog.unshift({time: nowTime(), date: todayLabel(), product:p.article, before:p.price, after:price, reason:'Ручное изменение'});
+    saveDB(db);
+    addLog('ok','Товар обновлён', p.article);
+    OzonBot.toast('success','Сохранено', p.article);
+    OzonBot.closeModal();
+    renderKpis(); applyFilters();
+  }
+
+  function exportCsv(){
+    const db = getDB();
+    const header = ['Статус','Артикул','SKU','Product ID','Название','Цена','Мин.цена','Старая цена','Marketing Price','Цвет индекс','Бустинг тек','Сум.бустинг'];
+    const lines = [header.join(';')].concat(filtered.map(p=> [p.status?'Активен':'Скрыт', p.article, p.sku, p.productId, '"'+p.name.replace(/"/g,'""')+'"', p.price, p.minPrice, p.oldPrice, p.marketingPrice, p.colorIndex, p.boostCurrent, p.boostSum].join(';')));
+    const blob = new Blob(['\uFEFF'+lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ozonbot-tovary-'+Date.now()+'.csv';
+    a.click();
+    addLog('ok','Экспорт в Excel', filtered.length+' товаров');
+    OzonBot.toast('success','Экспортировано', 'Файл CSV сохранён в загрузки браузера');
+  }
+
+  document.getElementById('f-search').addEventListener('input', OzonBot.debounce(applyFilters, 200));
+  document.getElementById('f-visibility').addEventListener('change', applyFilters);
+  document.getElementById('btn-export').addEventListener('click', exportCsv);
+  document.getElementById('btn-refresh').addEventListener('click', ()=>{
+    OzonBot.toast('info','Обновление…','Запрашиваем актуальные данные из Ozon API');
+    setTimeout(()=>{ addLog('ok','Товары обновлены', getDB().products.length+' позиций'); OzonBot.toast('success','Обновлено',''); renderKpis(); applyFilters(); }, 900);
+  });
+  document.getElementById('chk-all').addEventListener('change', function(){
+    const start = (page-1)*PAGE_SIZE;
+    const rows = filtered.slice(start, start+PAGE_SIZE);
+    rows.forEach(p=>{ if(this.checked) selected.add(p.id); else selected.delete(p.id); });
+    renderTable();
+  });
+  document.getElementById('bulk-clear').addEventListener('click', ()=>{ selected.clear(); renderTable(); });
+  document.getElementById('bulk-boost').addEventListener('click', ()=>{
+    OzonBot.openModal({
+      title:'Изменить бустинг', sub:selected.size+' товаров выбрано',
+      body:'<div class="field"><label>Новый бустинг, %</label><input id="bb-val" type="number" step="0.1" value="5.0"></div>',
+      footer:[{label:'Отмена', cls:'btn-ghost', close:true},{label:'Применить', cls:'btn-primary', action:()=>{
+        const v = +document.getElementById('bb-val').value;
+        const db = getDB();
+        db.products.forEach(p=>{ if(selected.has(p.id)) p.boostCurrent = v; });
+        saveDB(db);
+        addLog('ok','Массовое изменение бустинга', selected.size+' товаров → '+v+'%');
+        OzonBot.toast('success','Бустинг обновлён', selected.size+' товаров');
+        OzonBot.closeModal(); applyFilters();
+      }}]
+    });
+  });
+  document.getElementById('bulk-action').addEventListener('click', ()=>{
+    const db = getDB();
+    OzonBot.openModal({
+      title:'Добавить в акцию', sub:selected.size+' товаров выбрано',
+      body:'<div class="field"><label>Акция</label><select id="ba-promo">'+db.promotions.map(pr=>'<option value="'+pr.id+'">'+pr.name+'</option>').join('')+'</select></div><div class="field-desc">Товары получат плановую цену акции с защитой от мин.цены — точная настройка доступна на странице «Акции».</div>',
+      footer:[{label:'Отмена', cls:'btn-ghost', close:true},{label:'Добавить', cls:'btn-primary', action:()=>{
+        const promoId = document.getElementById('ba-promo').value;
+        db.products.forEach(p=>{ if(selected.has(p.id)) p.inAction = true; });
+        selected.forEach(id=>{
+          if(!db.promoParticipations.find(pp=>pp.productId===id && pp.promotionId===promoId)){
+            db.promoParticipations.push({id:uid('pp'), promotionId:promoId, productId:id, plannedPrice: db.products.find(p=>p.id===id).price, autoRaise:true, autoExit:true});
+          }
+        });
+        saveDB(db);
+        addLog('ok','Товары добавлены в акцию', selected.size+' шт.');
+        OzonBot.toast('success','Готово', 'Товары добавлены в акцию');
+        OzonBot.closeModal(); selected.clear(); renderKpis(); applyFilters();
+      }}]
+    });
+  });
+
+  renderKpis();
+  applyFilters();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки — OzonBot Panel</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="shell-sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="shell-topbar"></header>
+    <main class="content" style="max-width:920px;">
+
+      <div class="tabs-pill" id="tabs"></div>
+
+      <!-- Подключение -->
+      <div class="tab-panel" data-tab="conn">
+        <div class="card card-pad">
+          <div class="section-title" style="margin-top:0;">Подключение к Ozon API</div>
+          <div class="section-desc">Используется для загрузки товаров, цен, остатков и акций</div>
+          <div class="form-row">
+            <div class="field"><label>Client ID</label><input id="s-cid"></div>
+            <div class="field"><label>API Key</label><input id="s-key" type="password"></div>
+          </div>
+          <div class="checkline"><input type="checkbox" id="s-connected"><div class="lbl">Соединение активно</div></div>
+          <div class="toolbar" style="margin-top:6px;">
+            <button class="btn" id="s-check"></button>
+            <button class="btn btn-primary" id="s-save-conn">Сохранить</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Автоматизация -->
+      <div class="tab-panel" data-tab="auto">
+        <div class="card card-pad">
+          <div class="section-title" style="margin-top:0;">Цикл автоматизации</div>
+          <div class="section-desc">Как часто бот сам обновляет данные и пересчитывает цены</div>
+          <div class="form-row">
+            <div class="field"><label>Интервал цикла, мин</label>
+              <select id="s-interval"><option>5</option><option>10</option><option>15</option><option>30</option><option>60</option></select>
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;">
+              <div class="checkline" style="padding-top:0;"><input type="checkbox" id="s-automode"><div class="lbl">Авто-режим включён</div></div>
+            </div>
+          </div>
+          <div class="section-title">Активные модули цикла</div>
+          <div class="section-desc">Что именно бот обновляет автоматически</div>
+          <div id="s-modules"></div>
+          <button class="btn btn-primary" id="s-save-auto" style="margin-top:16px;">Сохранить</button>
+        </div>
+      </div>
+
+      <!-- Уведомления -->
+      <div class="tab-panel" data-tab="notify">
+        <div class="card card-pad">
+          <div class="section-title" style="margin-top:0;">Каналы уведомлений</div>
+          <div class="form-row">
+            <div class="field"><label>Email для отчётов</label><input id="s-email" placeholder="you@company.ru"></div>
+            <div class="field"><label>Telegram чат ID</label><input id="s-tg" placeholder="—"></div>
+          </div>
+          <div class="section-title">Триггеры</div>
+          <div class="section-desc">По каким событиям присылать уведомление</div>
+          <div id="s-triggers"></div>
+          <button class="btn btn-primary" id="s-save-notify" style="margin-top:16px;">Сохранить</button>
+        </div>
+      </div>
+
+      <!-- Доступ -->
+      <div class="tab-panel" data-tab="access">
+        <div class="card">
+          <div class="card-head"><div><h3>Пользователи</h3><div class="sub">Кто имеет доступ к панели</div></div><button class="btn btn-primary" id="s-add-user"></button></div>
+          <div class="table-wrap">
+            <table class="dt"><thead><tr><th>Логин</th><th>Имя</th><th>Роль</th><th>Статус</th><th style="text-align:right;"></th></tr></thead><tbody id="users-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  OzonBot.initPage('nastroyki', {title:'Настройки', crumb:'Подключение, автоматизация, доступ'});
+  document.getElementById('s-check').innerHTML = OzonBot.icon('shield')+' Проверить соединение';
+  document.getElementById('s-add-user').innerHTML = OzonBot.icon('plus')+' Добавить пользователя';
+
+  const TABS = [{id:'conn', label:'Подключение'},{id:'auto', label:'Автоматизация'},{id:'notify', label:'Уведомления'},{id:'access', label:'Доступ'}];
+  function renderTabs(active){
+    document.getElementById('tabs').innerHTML = TABS.map(t=>'<button data-tab="'+t.id+'" class="'+(t.id===active?'active':'')+'">'+t.label+'</button>').join('');
+    document.querySelectorAll('#tabs button').forEach(b=> b.addEventListener('click', ()=> switchTab(b.getAttribute('data-tab'))));
+  }
+  function switchTab(id){
+    document.querySelectorAll('#tabs button').forEach(b=> b.classList.toggle('active', b.getAttribute('data-tab')===id));
+    document.querySelectorAll('.tab-panel').forEach(p=> p.classList.toggle('active', p.getAttribute('data-tab')===id));
+    location.hash = id;
+  }
+
+  const MODULES = [
+    {key:'prices', label:'Цены', desc:'Пересчёт и защита минимальной цены'},
+    {key:'promos', label:'Акции', desc:'Участие в акциях и автоподъём цены'},
+    {key:'stocks', label:'Остатки', desc:'Синхронизация остатков по складам'},
+    {key:'ads', label:'Реклама', desc:'Управление ставками кампаний'}
+  ];
+  const TRIGGERS = [
+    {key:'below_min', label:'Товар ушёл ниже минимальной цены'},
+    {key:'promo_risk', label:'Риск при участии в акции'},
+    {key:'sync_error', label:'Ошибка синхронизации'},
+    {key:'stock_low', label:'Низкий остаток на складе'}
+  ];
+
+  function loadForm(){
+    const db = getDB();
+    document.getElementById('s-cid').value = db.connection.clientId;
+    document.getElementById('s-key').value = db.connection.apiKey;
+    document.getElementById('s-connected').checked = db.connection.connected;
+    document.getElementById('s-interval').value = db.connection.cycleInterval;
+    document.getElementById('s-automode').checked = db.connection.autoMode;
+
+    const enabledModules = db.settingsModules || {prices:true, promos:true, stocks:true, ads:false};
+    document.getElementById('s-modules').innerHTML = MODULES.map(m=>'<div class="checkline"><input type="checkbox" data-mod="'+m.key+'" '+(enabledModules[m.key]?'checked':'')+'><div class="lbl">'+m.label+'<div class="d">'+m.desc+'</div></div></div>').join('');
+
+    const enabledTriggers = db.settingsTriggers || {below_min:true, promo_risk:true, sync_error:true, stock_low:false};
+    document.getElementById('s-triggers').innerHTML = TRIGGERS.map(t=>'<div class="checkline"><input type="checkbox" data-trg="'+t.key+'" '+(enabledTriggers[t.key]?'checked':'')+'><div class="lbl">'+t.label+'</div></div>').join('');
+    document.getElementById('s-email').value = db.settingsEmail || '';
+    document.getElementById('s-tg').value = db.settingsTg || '';
+  }
+
+  function renderUsers(){
+    const db = getDB();
+    document.getElementById('users-tbody').innerHTML = db.users.map(u=> '<tr><td class="cell-strong">'+u.login+'</td><td>'+u.name+'</td><td><span class="badge blue">'+u.role+'</span></td><td>'+(u.active?'<span class="badge green">активен</span>':'<span class="badge gray">заблокирован</span>')+'</td><td><div class="row-actions">'+(u.login!=='admin'?'<button class="btn btn-sm btn-icon-only" data-del-user="'+u.id+'">'+OzonBot.icon('trash')+'</button>':'')+'</div></td></tr>').join('');
+    document.querySelectorAll('[data-del-user]').forEach(b=> b.addEventListener('click', function(){
+      const id = this.getAttribute('data-del-user');
+      const db2 = getDB(); db2.users = db2.users.filter(u=>u.id!==id); saveDB(db2);
+      addLog('warn','Пользователь удалён');
+      renderUsers();
+    }));
+  }
+
+  document.getElementById('s-check').addEventListener('click', ()=>{
+    OzonBot.toast('info','Проверка соединения…','');
+    setTimeout(()=>{ OzonBot.toast('success','Соединение активно','Client ID подтверждён Ozon API'); addLog('ok','Проверка соединения','Успешно'); }, 900);
+  });
+  document.getElementById('s-save-conn').addEventListener('click', ()=>{
+    const db = getDB();
+    db.connection.clientId = document.getElementById('s-cid').value.trim();
+    db.connection.apiKey = document.getElementById('s-key').value.trim();
+    db.connection.connected = document.getElementById('s-connected').checked;
+    saveDB(db);
+    addLog('ok','Настройки подключения сохранены');
+    OzonBot.toast('success','Сохранено','');
+    OzonBot.renderSidebar('nastroyki');
+  });
+  document.getElementById('s-save-auto').addEventListener('click', ()=>{
+    const db = getDB();
+    db.connection.cycleInterval = +document.getElementById('s-interval').value;
+    db.connection.autoMode = document.getElementById('s-automode').checked;
+    db.settingsModules = {};
+    document.querySelectorAll('[data-mod]').forEach(c=> db.settingsModules[c.getAttribute('data-mod')] = c.checked);
+    saveDB(db);
+    addLog('ok','Настройки автоматизации сохранены');
+    OzonBot.toast('success','Сохранено','');
+    OzonBot.renderSidebar('nastroyki');
+  });
+  document.getElementById('s-save-notify').addEventListener('click', ()=>{
+    const db = getDB();
+    db.settingsEmail = document.getElementById('s-email').value.trim();
+    db.settingsTg = document.getElementById('s-tg').value.trim();
+    db.settingsTriggers = {};
+    document.querySelectorAll('[data-trg]').forEach(c=> db.settingsTriggers[c.getAttribute('data-trg')] = c.checked);
+    saveDB(db);
+    addLog('ok','Настройки уведомлений сохранены');
+    OzonBot.toast('success','Сохранено','');
+  });
+  document.getElementById('s-add-user').addEventListener('click', ()=>{
+    OzonBot.openModal({
+      title:'Добавить пользователя',
+      body:'<div class="form-row"><div class="field"><label>Логин</label><input id="u-login"></div><div class="field"><label>Имя</label><input id="u-name"></div></div><div class="field"><label>Роль</label><select id="u-role"><option>Менеджер</option><option>Аналитик</option><option>Администратор</option></select></div>',
+      footer:[{label:'Отмена', cls:'btn-ghost', close:true},{label:'Добавить', cls:'btn-primary', action:()=>{
+        const login = document.getElementById('u-login').value.trim();
+        if(!login){ OzonBot.toast('error','Укажите логин',''); return; }
+        const db = getDB();
+        db.users.push({id:uid('u'), login, name:document.getElementById('u-name').value.trim()||login, role:document.getElementById('u-role').value, active:true});
+        saveDB(db);
+        addLog('ok','Добавлен пользователь', login);
+        OzonBot.toast('success','Пользователь добавлен', login);
+        OzonBot.closeModal(); renderUsers();
+      }}]
+    });
+  });
+
+  renderTabs(location.hash.replace('#','')||'conn');
+  switchTab(location.hash.replace('#','')||'conn');
+  loadForm(); renderUsers();
+})();
+</script>
+</body>
+</html>

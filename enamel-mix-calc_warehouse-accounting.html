@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькуляция эмали</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--border:#d8dee6;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--primary-d:#1d4ed8;--ok:#16a34a;--danger:#dc2626;--warn:#d97706;--medium:#fef3c7;}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0;font-size:14px}
+header{background:#0f172a;color:#fff;padding:12px 20px;position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+nav button{background:#1e293b;color:#cbd5e1;border:1px solid #334155;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13.5px}
+nav button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+main{padding:18px;max-width:1600px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{margin:0 0 12px;font-size:15px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.card h3{font-size:13.5px;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
+label .hint{font-weight:400;font-size:11px;opacity:.75}
+input,select{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:#fff;color:var(--text);width:100%}
+input:focus,select:focus{outline:2px solid #bfdbfe;border-color:var(--primary)}
+input[readonly]{background:#f8fafc;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+th{background:#f8fafc;font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;background:#f8fafc}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-size:13.5px;font-weight:500;background:var(--primary);color:#fff}
+.btn:hover{background:var(--primary-d)}
+.btn.ghost{background:#eef2f7;color:var(--text)}
+.btn.ghost:hover{background:#e2e8f0}
+.btn.ok{background:var(--ok)}
+.btn.ok:hover{background:#15803d}
+.btn.danger{background:var(--danger)}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.totals{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px}
+.totals div{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.totals span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.totals b{font-size:16px}
+.muted{color:var(--muted)}
+.warn{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.hidden{display:none!important}
+.note{font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.4}
+.medium-row{background:var(--medium)}
+.medium-row td{font-style:italic}
+.subtotal-row{background:#e2e8f0;font-weight:700}
+.grandtotal-row{background:#cbd5e1;font-weight:700;font-size:14px}
+.calc-item{padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.calc-item:hover{background:#eff6ff}
+.calc-item.active{background:#dbeafe;border-left:4px solid var(--primary)}
+.calc-item .meta{font-size:12px;color:var(--muted)}
+.calc-list{max-height:420px;overflow-y:auto;border:1px solid var(--border);border-radius:8px}
+.path-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;margin-bottom:8px;flex-wrap:wrap}
+.path-row .path-label{font-weight:600;min-width:190px;font-size:13px}
+.path-row .path-value{flex:1;color:var(--muted);font-size:12.5px;word-break:break-all;min-width:150px}
+.path-row .path-value.ok{color:var(--primary);font-weight:500}
+.status-ok{color:var(--ok);font-weight:600;font-size:12.5px}
+.status-err{color:var(--danger);font-weight:600;font-size:12.5px}
+.status-warn{color:var(--warn);font-weight:600;font-size:12.5px}
+.icon-btn{background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px;padding:2px 6px}
+.small-input{max-width:110px}
+/* Ручной ввод денежных значений — без спиннеров и выпадашек */
+.money-input{
+  max-width:130px;text-align:right;font-variant-numeric:tabular-nums;
+  -moz-appearance:textfield;
+  appearance:textfield;
+}
+.money-input::-webkit-outer-spin-button,
+.money-input::-webkit-inner-spin-button{
+  -webkit-appearance:none;
+  appearance:none;
+  margin:0;
+  display:none;
+}
+@media print{
+  header,nav,.row-actions,.no-print{display:none!important}
+  main{padding:0;max-width:none}
+  .card{border:none;box-shadow:none;padding:0;margin:0}
+  #print-modal{position:static!important;display:block!important;background:none!important;padding:0!important;overflow:visible!important}
+  #print-modal .modal-box{box-shadow:none!important;max-width:none!important;border-radius:0!important}
+  #print-body{padding:0!important}
+  body{background:#fff}
+  @page{margin:14mm 12mm}
+}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.8);z-index:1000;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+.modal.hidden{display:none}
+.modal-box{background:#fff;border-radius:10px;max-width:900px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35);position:relative;margin:auto}
+.modal-actions{position:sticky;top:0;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;border-radius:10px 10px 0 0;z-index:2}
+#print-body{padding:30px 40px;color:#0f172a;font-size:12.5px;line-height:1.4}
+#print-body .doc-title{font-size:19px;font-weight:700;text-align:center;margin:0 0 4px;text-transform:uppercase;letter-spacing:.6px}
+#print-body .doc-sub{text-align:center;color:#475569;margin-bottom:20px;font-size:12px}
+#print-body h3{font-size:11.5px;margin:20px 0 6px;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #0f172a;padding-bottom:3px}
+#print-body table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px}
+#print-body th,#print-body td{border:1px solid #94a3b8;padding:4px 6px;vertical-align:middle}
+#print-body th{background:#e2e8f0;font-weight:600;text-align:left;font-size:10px;text-transform:uppercase}
+#print-body td.num,#print-body th.num{text-align:right;font-variant-numeric:tabular-nums}
+#print-body tfoot td{background:#f1f5f9;font-weight:700}
+#print-body .doc-info{font-size:11.5px;margin-bottom:6px}
+#print-body .doc-info td{border:none;padding:2px 8px 2px 0;vertical-align:top}
+#print-body .doc-info td.lbl{font-weight:600;color:#475569;white-space:nowrap;width:1%}
+#print-body .doc-totals{background:#f1f5f9;border:1px solid #94a3b8;padding:6px 12px;margin:8px 0;font-size:11.5px}
+#print-body .doc-totals div{display:flex;justify-content:space-between;padding:1px 0;gap:14px}
+#print-body .doc-totals .total{font-weight:700;border-top:1px solid #94a3b8;margin-top:3px;padding-top:5px;font-size:13px}
+#print-body .sign-table td{border:none;padding:22px 12px 4px 0;font-size:11.5px}
+#print-body .sign-table .sign-label{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.4px;padding-bottom:2px}
+#print-body .sign-table .line{border-top:1px solid #0f172a;padding-top:3px;display:inline-block;min-width:150px}
+#print-body .doc-footer{margin-top:22px;padding-top:8px;border-top:1px solid #cbd5e1;font-size:10px;color:#64748b;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 Калькуляция эмали</h1>
+  <nav>
+    <button data-tab="warehouse" class="active">Калькуляция_склад</button>
+    <button data-tab="accounting">Калькуляция_бухгалтер</button>
+    <button data-tab="report">Отчет для списания материалов</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ TAB: WAREHOUSE ============ -->
+<section id="tab-warehouse">
+  <div class="card">
+    <h2>1. Информация о заказе</h2>
+    <div class="grid">
+      <label>Дата составления<input type="date" id="w-date" readonly></label>
+      <label>№ счета<input id="w-invoice" placeholder="например 1068"></label>
+      <label>Клиент
+        <div style="display:flex;gap:6px">
+          <select id="w-client" style="flex:1"></select>
+          <button class="btn ghost sm" id="w-add-client" title="Добавить клиента">+</button>
+        </div>
+      </label>
+      <label>RAL (код оттенка)<input id="w-shade" list="w-shade-list" placeholder="1004" value="1004"></label>
+      <label>Серия<select id="w-series"></select></label>
+      <label>Толщина стекла<select id="w-thickness"></select></label>
+      <label>Комплектация <span class="hint">(или ввод вручную)</span>
+        <input id="w-kit" list="w-kit-list" placeholder="1004 4mm">
+      </label>
+      <label>Количество, кг<input type="number" id="w-qty" value="15" min="0" step="0.01"></label>
+      <label>Количество смеси на 1 тару, кг<input type="number" id="w-qty-tara" value="15" min="0" step="0.01"></label>
+      <label>Оценка цвета<input id="w-color-eval" readonly></label>
+    </div>
+    <datalist id="w-shade-list"></datalist>
+    <datalist id="w-kit-list"></datalist>
+    <div id="w-recipe-warn" class="warn hidden" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Расчёт для создания смеси</h2>
+    <div class="grid">
+      <label>% потерь по эмалям<input type="number" id="w-loss-enamel" value="0.6" min="0" step="0.01"></label>
+      <label>% потерь по медиуму<input type="number" id="w-loss-medium" value="0.1" min="0" step="0.01"></label>
+      <label>Медиум 3006, % сверх рецептуры<input type="number" id="w-medium-pct" value="0" min="0" step="0.01"></label>
+    </div>
+    <div style="overflow-x:auto;margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th>Наименование эмали</th>
+            <th class="num">Состав, %</th>
+            <th class="num">Состав, кг</th>
+            <th class="num">На 1 тару, кг</th>
+            <th class="num">Потери/Добавки, кг</th>
+            <th class="num">Общий расход, кг</th>
+            <th>№ партии</th>
+          </tr>
+        </thead>
+        <tbody id="w-mix-body"></tbody>
+        <tfoot>
+          <tr class="subtotal-row">
+            <td>ИТОГО эмали (100%)</td>
+            <td class="num" id="w-sum-pct">—</td>
+            <td class="num" id="w-sum-mass">—</td>
+            <td class="num" id="w-sum-per-tara">—</td>
+            <td class="num" id="w-sum-loss">—</td>
+            <td class="num" id="w-sum-total">—</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Итоги</h2>
+    <div class="totals">
+      <div><span>Вес смеси без потерь, кг</span><b id="w-tt-mass-no-loss">0.000</b></div>
+      <div><span>Вес смеси с потерями, кг</span><b id="w-tt-mass-with-loss">0.000</b></div>
+      <div><span>Потери по эмалям, кг</span><b id="w-tt-enamel-loss">0.000</b></div>
+      <div><span>Потери по медиуму, кг</span><b id="w-tt-medium-loss">0.000</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. Тара</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Тара</th><th class="small-input">Кол-во</th><th></th></tr></thead>
+        <tbody id="w-containers-body"></tbody>
+      </table>
+    </div>
+    <div class="row-actions">
+      <button class="btn ghost sm" id="w-add-container">+ Добавить строку</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>5. Результаты</h2>
+    <div class="grid">
+      <label>Смешал (ФИО)<input id="w-mixer"></label>
+      <label>Проверил (ФИО)<input id="w-checker"></label>
+      <label>Delta E<input id="w-delta-e"></label>
+      <label>Результат проверки / Комментарий<input id="w-comment"></label>
+    </div>
+    <div class="row-actions">
+      <button class="btn ok" id="w-btn-to-acct">📊 Передать в бухгалтерию</button>
+      <button class="btn" id="w-btn-save-folder">💾 Сохранить в папку</button>
+      <button class="btn ghost" id="w-btn-print">🖨 Печать</button>
+      <button class="btn ghost" id="w-btn-save-report">📋 Сохранить в отчёт</button>
+      <button class="btn ghost" id="w-btn-reset">Сбросить форму</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAB: ACCOUNTING ============ -->
+<section id="tab-accounting" class="hidden">
+  <div class="card">
+    <h2>Калькуляции, переданные в бухгалтерию</h2>
+    <div class="grid2">
+      <div>
+        <label>Выберите калькуляцию</label>
+        <div class="calc-list" id="a-calc-list"></div>
+      </div>
+      <div>
+        <label>Итоги по выбранной калькуляции</label>
+        <div class="totals">
+          <div><span>Себестоимость смеси с потерями, ₽</span><b id="a-mix-total">0.00</b></div>
+          <div><span>Стоимость тары, ₽</span><b id="a-tare-total">0.00</b></div>
+          <div><span>ИТОГО, ₽</span><b id="a-grand-total">0.00</b></div>
+        </div>
+        <div class="row-actions">
+          <button class="btn ok" id="a-btn-save">💾 Сохранить в папку</button>
+          <button class="btn" id="a-btn-print">🖨 Печать</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="a-detail-card" style="display:none">
+    <h2>Расчёт себестоимости</h2>
+    <p class="note">Бухгалтер вводит только колонку <b>«Себестоимость смеси с потерями, ₽»</b> — итоговую стоимость каждого материала с учётом потерь. Остальные колонки рассчитываются автоматически. <b>Медиум участвует в расчёте наравне с эмалями.</b></p>
+    <div id="a-header" class="muted" style="margin-bottom:10px"></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Наименование</th>
+            <th class="num">Состав, %</th>
+            <th class="num">Состав, кг</th>
+            <th class="num">На 1 тару, кг</th>
+            <th class="num">Потери/Добавки, кг</th>
+            <th class="num">Общий расход, кг</th>
+            <th class="num">Себест. за ед., ₽/кг</th>
+            <th class="num">Себест. компонента в 1 кг смеси, ₽</th>
+            <th class="num">Общие потери, ₽</th>
+            <th class="num">Себест. смеси без потерь, ₽</th>
+            <th class="num">Себест. смеси с потерями, ₽<br><span style="font-size:10px;text-transform:none;color:#dc2626">← ручной ввод</span></th>
+          </tr>
+        </thead>
+        <tbody id="a-mix-body"></tbody>
+        <tfoot>
+          <tr class="grandtotal-row">
+            <td colspan="10">ИТОГО смесь с потерями</td>
+            <td class="num" id="a-mix-sum">0.00</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <h3>Тара</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Наименование</th><th class="num">Кол-во, шт</th><th class="num">Цена, ₽</th><th class="num">Стоимость, ₽</th></tr></thead>
+        <tbody id="a-tare-body"></tbody>
+        <tfoot><tr class="grandtotal-row"><td colspan="3">ИТОГО тара</td><td class="num" id="a-tare-sum">0.00</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAB: REPORT ============ -->
+<section id="tab-report" class="hidden">
+  <div class="card">
+    <h2>Фильтры</h2>
+    <div class="grid">
+      <label>Дата с<input type="date" id="r-from"></label>
+      <label>Дата по<input type="date" id="r-to"></label>
+      <label>Тип материала
+        <select id="r-type">
+          <option value="all">Все</option>
+          <option value="Эмаль">Эмали</option>
+          <option value="Медиум">Медиум</option>
+          <option value="Тара">Тара</option>
+        </select>
+      </label>
+      <label>Клиент<select id="r-client"><option value="">Все</option></select></label>
+    </div>
+    <div class="row-actions">
+      <button class="btn ghost" id="r-today">Сегодня</button>
+      <button class="btn ghost" id="r-clear">Сбросить</button>
+      <button class="btn" id="r-export">⬇ Скачать Excel</button>
+      <button class="btn danger" id="r-delete" style="margin-left:auto">Очистить отчёт</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Отчёт для списания материалов</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>ДАТА ОПЕРАЦИИ</th>
+            <th>ОПЕРАЦИЯ</th>
+            <th>НАИМЕНОВАНИЕ МАТЕРИАЛА</th>
+            <th class="num">КОЛ-ВО, КГ</th>
+            <th>ПАРТИЯ</th>
+            <th>№ ДОКУМЕНТА</th>
+            <th>КОНТРАГЕНТ</th>
+            <th>КОД СМЕСИ</th>
+            <th>ПРИМЕЧАНИЕ</th>
+          </tr>
+        </thead>
+        <tbody id="r-body"></tbody>
+      </table>
+    </div>
+    <div class="totals" id="r-totals"></div>
+  </div>
+</section>
+
+<!-- ============ TAB: SETTINGS ============ -->
+<section id="tab-settings" class="hidden">
+  <div id="s-fs-notice"></div>
+
+  <div class="card">
+    <h2>Пути к папкам</h2>
+    <p class="note">Укажите папки, где хранятся файлы рецептур и себестоимости, а также папки для сохранения калькуляций и отчётов.</p>
+    <div id="s-paths"></div>
+    <div class="row-actions">
+      <button class="btn ghost" id="s-check-access">Проверить доступ ко всем папкам</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Загрузка данных</h2>
+    <div class="grid2">
+      <div>
+        <h3>Свод рецептур</h3>
+        <p class="note">Ищется .xlsx в папке рецептур с листом, содержащим «Столбец2». Также подгружается лист «клиент», если есть.</p>
+        <div class="row-actions">
+          <button class="btn" id="s-load-recipes">📥 Загрузить рецептуры</button>
+          <button class="btn ghost" id="s-load-recipes-file">📄 Из файла</button>
+          <input type="file" id="s-recipe-file" accept=".xlsx,.xls" style="display:none">
+        </div>
+        <div id="s-recipes-status" style="margin-top:10px"></div>
+      </div>
+      <div>
+        <h3>Себестоимость (цены для префилла)</h3>
+        <p class="note">Файл с колонками «КОД» и «ЦЕНА». Используется для предварительного заполнения на вкладке бухгалтерии — бухгалтер может скорректировать вручную.</p>
+        <div class="row-actions">
+          <button class="btn" id="s-load-costs">📥 Загрузить себестоимость</button>
+          <button class="btn ghost" id="s-load-costs-file">📄 Из файла</button>
+          <input type="file" id="s-costs-file" accept=".xlsx,.xls" style="display:none">
+        </div>
+        <div id="s-costs-status" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Справочник клиентов</h2>
+    <p class="note">Загружается из листа «клиент» файла рецептур. Можно добавлять вручную.</p>
+    <div class="row-actions">
+      <button class="btn ghost" id="s-add-client">+ Добавить клиента</button>
+    </div>
+    <div style="overflow-x:auto;max-height:300px;margin-top:10px">
+      <table><thead><tr><th>Наименование</th><th></th></tr></thead><tbody id="s-clients-body"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Справочник тары</h2>
+    <p class="note">Цены используются в бухгалтерии для расчёта стоимости тары.</p>
+    <div style="overflow-x:auto">
+      <table><thead><tr><th>Наименование</th><th class="num">Цена, ₽</th><th></th></tr></thead><tbody id="s-containers-body"></tbody></table>
+    </div>
+    <div class="row-actions">
+      <button class="btn ghost" id="s-add-container">+ Добавить тару</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Статус</h2>
+    <div class="totals">
+      <div><span>Рецептур загружено</span><b id="s-stat-recipes">0</b></div>
+      <div><span>Позиций себестоимости</span><b id="s-stat-costs">0</b></div>
+      <div><span>Клиентов</span><b id="s-stat-clients">0</b></div>
+      <div><span>Калькуляций сохранено</span><b id="s-stat-calcs">0</b></div>
+    </div>
+    <div class="row-actions">
+      <button class="btn ghost" id="s-clear-calcs">Очистить сохранённые калькуляции</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Print modal -->
+<div id="print-modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-actions no-print">
+      <button class="btn ok" id="print-go">🖨 Печать / Сохранить PDF</button>
+      <button class="btn ghost" id="print-close">Закрыть</button>
+    </div>
+    <div id="print-body"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ============================================================
+   КОНСТАНТЫ
+============================================================ */
+const LS = {
+  recipes: 'enamel_recipes_v3',
+  costs: 'enamel_costs_v1',
+  calcs: 'enamel_calcs_v2',
+  clients: 'enamel_clients_v1',
+  containers: 'enamel_containers_v1',
+  pathNames: 'enamel_pathnames_v1'
+};
+const PATH_KEYS = ['recipes', 'costs', 'calcs', 'reports'];
+const PATH_LABELS = {
+  recipes: 'Папка с рецептурами',
+  costs: 'Папка с себестоимостью',
+  calcs: 'Папка для сохранения калькуляций',
+  reports: 'Папка для сохранения отчётов'
+};
+const DEFAULT_CLIENTS = ["ООО \"СКР\"","ООО \"РСК\"","ООО \"ДжиМакс\"","ООО \"Мосавтостекло\"","ООО \"Енисей\"","ООО \"Инстек\"","ООО \"БСК\"","УЧПП \"КУВО\"","ООО \"ССК-Трейд\"","ООО \"Модерн Гласс\"","ООО \"Стеса-Пром СК\"","ООО \"Столичный Мастер\"","ООО \"Неогласс\"","ООО \"Фростэко-Стекло\"","АО \"РСК\""];
+const DEFAULT_CONTAINERS = [
+  {name:"Банка конич. D 286 15л. крышка, кольцо + пломба", price:0},
+  {name:"Банка 5 л", price:0},
+  {name:"Банка 10 л", price:0},
+  {name:"Канистра 20 л", price:0},
+  {name:"Ведро 10 л", price:0},
+  {name:"в 20л", price:0},
+  {name:"в 15л", price:0},
+  {name:"в 10л", price:0},
+  {name:"б 15л", price:0},
+  {name:"в 5л", price:0},
+  {name:"в 3л", price:0},
+  {name:"б 1л", price:0},
+  {name:"нет", price:0}
+];
+
+const MEDIUM_MAT = '3006';
+const MEDIUM_LABEL = '3006 (медиум)';
+const OP_MIX = 'Выдача-смесь';
+const OP_TARE = 'Выдача-тара';
+
+/* ============================================================
+   ХРАНИЛИЩА
+============================================================ */
+let RECIPES = [];
+let COSTS = {};
+let CLIENTS = [];
+let CONTAINERS = [];
+let CALCS = [];
+
+function loadFromLS(){
+  try { RECIPES = JSON.parse(localStorage.getItem(LS.recipes)) || []; } catch(e){ RECIPES = []; }
+  try { COSTS = JSON.parse(localStorage.getItem(LS.costs)) || {}; } catch(e){ COSTS = {}; }
+  try { CLIENTS = JSON.parse(localStorage.getItem(LS.clients)) || DEFAULT_CLIENTS.slice(); } catch(e){ CLIENTS = DEFAULT_CLIENTS.slice(); }
+  try {
+    const c = JSON.parse(localStorage.getItem(LS.containers));
+    CONTAINERS = Array.isArray(c) && c.length ? c : DEFAULT_CONTAINERS.slice();
+  } catch(e){ CONTAINERS = DEFAULT_CONTAINERS.slice(); }
+  try { CALCS = JSON.parse(localStorage.getItem(LS.calcs)) || []; } catch(e){ CALCS = []; }
+  if (!CLIENTS.length) CLIENTS = DEFAULT_CLIENTS.slice();
+  if (!CONTAINERS.length) CONTAINERS = DEFAULT_CONTAINERS.slice();
+}
+function saveRecipes(){ localStorage.setItem(LS.recipes, JSON.stringify(RECIPES)); }
+function saveCosts(){ localStorage.setItem(LS.costs, JSON.stringify(COSTS)); }
+function saveClientsLS(){ localStorage.setItem(LS.clients, JSON.stringify(CLIENTS)); }
+function saveContainersLS(){ localStorage.setItem(LS.containers, JSON.stringify(CONTAINERS)); }
+function saveCalcsLS(){ localStorage.setItem(LS.calcs, JSON.stringify(CALCS)); }
+
+/* ============================================================
+   УТИЛИТЫ
+============================================================ */
+const $ = id => document.getElementById(id);
+const v = id => $(id).value;
+const n = id => parseFloat($(id).value) || 0;
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function todayISO(){const d=new Date();const p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;}
+function fmtDate(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`;}
+function normKey(s){ return String(s||'').trim().replace(/\s+/g,' ').toLowerCase(); }
+function toNum(x){
+  if (typeof x === 'number') return x;
+  if (x == null || x === '') return 0;
+  const s = String(x).replace(/\s/g,'').replace(',', '.').replace(/[^\d.\-]/g,'');
+  const v2 = parseFloat(s); return isNaN(v2) ? 0 : v2;
+}
+function parseMoney(s){
+  if (s == null) return 0;
+  const cleaned = String(s).replace(/\s/g,'').replace(',', '.').replace(/[^\d.\-]/g,'');
+  const num = parseFloat(cleaned);
+  return isNaN(num) ? 0 : num;
+}
+function calcLabel(id){ return '#' + String(id).slice(-6); }
+function toast(msg,type='ok'){
+  const t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = `position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:8px;color:#fff;background:${type==='ok'?'#16a34a':type==='err'?'#dc2626':'#d97706'};z-index:3000;box-shadow:0 4px 12px rgba(0,0,0,.25);font-size:13.5px;max-width:80vw`;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3200);
+}
+function safeFilename(s){ return String(s||'').replace(/[\\/:*?"<>|]/g,'_').replace(/\s+/g,'_').slice(0,120); }
+
+/* ============================================================
+   INDEXEDDB
+============================================================ */
+function openDB(){
+  return new Promise((res, rej)=>{
+    const req = indexedDB.open('enamelApp', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('handles');
+    req.onsuccess = e => res(e.target.result);
+    req.onerror = e => rej(e.target.error);
+  });
+}
+async function saveHandle(key, h){
+  const db = await openDB();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction('handles','readwrite');
+    tx.objectStore('handles').put(h, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+async function getHandle(key){
+  try {
+    const db = await openDB();
+    return await new Promise((res, rej)=>{
+      const tx = db.transaction('handles','readonly');
+      const req = tx.objectStore('handles').get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => rej(req.error);
+    });
+  } catch(e){ return null; }
+}
+const FS_SUPPORTED = 'showDirectoryPicker' in window;
+
+async function pickFolder(key){
+  if (!FS_SUPPORTED){ toast('Браузер не поддерживает выбор папок. Используйте Chrome/Edge.', 'err'); return; }
+  try {
+    const h = await window.showDirectoryPicker({mode:'readwrite'});
+    await saveHandle(key, h);
+    const names = JSON.parse(localStorage.getItem(LS.pathNames)||'{}');
+    names[key] = h.name;
+    localStorage.setItem(LS.pathNames, JSON.stringify(names));
+    updatePathsUI();
+    toast('Папка выбрана: ' + h.name);
+  } catch(e){ if (e.name !== 'AbortError') toast('Ошибка: '+e.message, 'err'); }
+}
+async function ensurePerm(h, mode){
+  if (!h) return false;
+  const opts = {mode: mode||'readwrite'};
+  if (await h.queryPermission(opts) === 'granted') return true;
+  if (await h.requestPermission(opts) === 'granted') return true;
+  return false;
+}
+async function writeToFolder(key, filename, blob){
+  if (!FS_SUPPORTED) return false;
+  const h = await getHandle(key);
+  if (!h || !await ensurePerm(h,'readwrite')) return false;
+  try {
+    const fh = await h.getFileHandle(filename, {create:true});
+    const w = await fh.createWritable();
+    await w.write(blob);
+    await w.close();
+    return true;
+  } catch(e){ console.warn(e); return false; }
+}
+async function findFileInFolder(key, filter){
+  const h = await getHandle(key);
+  if (!h || !await ensurePerm(h,'read')) return null;
+  for await (const entry of h.values()){
+    if (entry.kind === 'file' && filter(entry.name)) return entry;
+  }
+  return null;
+}
+async function saveOrDownload(folderKey, filename, blob){
+  if (await writeToFolder(folderKey, filename, blob)){
+    toast('Сохранено в папку: ' + filename);
+    return true;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  toast('Скачано: ' + filename);
+  return true;
+}
+
+/* ============================================================
+   TABS
+============================================================ */
+function switchTab(tab){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['warehouse','accounting','report','settings'].forEach(t => {
+    $('tab-'+t).classList.toggle('hidden', t !== tab);
+  });
+  if (tab === 'accounting') renderAccountingList();
+  if (tab === 'report') renderReport();
+  if (tab === 'settings'){ renderSettings(); updatePathsUI(); }
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
+
+/* ============================================================
+   SELECT FILL
+============================================================ */
+function fillSelect(id, values, selected){
+  const s = $(id);
+  s.innerHTML = '';
+  values.forEach(val2 => {
+    const o = document.createElement('option');
+    o.value = val2; o.textContent = val2;
+    if (String(val2) === String(selected)) o.selected = true;
+    s.appendChild(o);
+  });
+}
+function refreshShadeAndKitLists(){
+  const shades = [...new Set(RECIPES.map(r => r.code).filter(Boolean))].sort();
+  $('w-shade-list').innerHTML = shades.map(s=>`<option value="${escapeHtml(s)}"></option>`).join('');
+  const kits = [...new Set(RECIPES.map(r => r.name).filter(Boolean))].sort();
+  $('w-kit-list').innerHTML = kits.map(k=>`<option value="${escapeHtml(k)}"></option>`).join('');
+  const series = [...new Set(RECIPES.map(r => r.ser).filter(Boolean))].sort();
+  fillSelect('w-series', series.length ? series : ['140'], v('w-series') || series[0] || '140');
+  const ths = [...new Set(RECIPES.map(r => r.th).filter(Boolean))];
+  ths.sort((a,b)=>{ if(a==='HC')return -1; if(b==='HC')return 1; return (parseFloat(a)||0)-(parseFloat(b)||0); });
+  fillSelect('w-thickness', ths.length ? ths : ['HC','4','6','8','10'], v('w-thickness') || '4');
+}
+function refreshClientSelects(){
+  const wc = $('w-client');
+  const cur = wc.value;
+  wc.innerHTML = '<option value="">— выберите —</option>';
+  CLIENTS.forEach(c => {
+    const o = document.createElement('option'); o.value=c; o.textContent=c;
+    if (c === cur) o.selected = true;
+    wc.appendChild(o);
+  });
+  const rc = $('r-client');
+  rc.innerHTML = '<option value="">Все</option>';
+  CLIENTS.forEach(c => { const o=document.createElement('option'); o.value=c; o.textContent=c; rc.appendChild(o); });
+}
+
+/* ============================================================
+   ПАРСЕР РЕЦЕПТУР
+============================================================ */
+function parseRecipeFile(wb){
+  const sheetName = wb.SheetNames.find(s => /рецепт/i.test(s)) || wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+  let headerRow = -1;
+  for (let i=0; i<Math.min(15, aoa.length); i++){
+    const row = aoa[i].map(c => String(c||'').toLowerCase().trim());
+    if (row.some(c => c.includes('столбец2'))){ headerRow = i; break; }
+    if (row.some(c => c.includes('код') && c.includes('оттенка'))){ headerRow = i; break; }
+  }
+  if (headerRow < 0) throw new Error('Не найдена строка заголовков (ожидается «Столбец2» или «код (№ оттенка...)»)');
+
+  const H = aoa[headerRow].map(c => String(c||'').toLowerCase().trim());
+  const findCol = (pred) => { for (let j=0; j<H.length; j++) if (pred(H[j], j)) return j; return -1; };
+
+  let colCode = findCol(h => h.includes('код') && h.includes('стекла'));
+  if (colCode < 0) colCode = findCol(h => h === 'код' || h.startsWith('код '));
+  const colTh = findCol(h => h.includes('толщина'));
+  let colSer = findCol(h => h === 'серия');
+  if (colSer < 0) colSer = findCol(h => h.startsWith('серия') && !h.includes('код'));
+  let colName = findCol(h => h.includes('наименование') && h.includes('оттенка') && !h.includes('источник'));
+  if (colName < 0) colName = findCol(h => h.includes('наименование') && !h.includes('источник'));
+
+  const pairs = [];
+  for (let k=1; k<=5; k++){
+    const pCol = findCol(h => h === `р${k}` || h === `p${k}`);
+    if (pCol < 0) continue;
+    let pctCol = -1;
+    for (let j=pCol+1; j<Math.min(pCol+3, H.length); j++){
+      if (H[j].startsWith('%')){ pctCol = j; break; }
+    }
+    if (pctCol >= 0) pairs.push([pCol, pctCol]);
+  }
+  if (!pairs.length) pairs.push([6,7],[8,9],[10,11],[12,13],[14,15]);
+
+  const colNote = findCol(h => h.includes('примечание'));
+
+  if (colCode < 0 || colTh < 0 || colSer < 0){
+    throw new Error('Не найдены колонки «код», «толщина стекла», «Серия»');
+  }
+
+  const recipes = [];
+  const safe = (row, idx) => (idx >= 0 && idx < row.length) ? row[idx] : '';
+
+  for (let i = headerRow+1; i < aoa.length; i++){
+    const row = aoa[i];
+    if (!row || !row.length) continue;
+    const code = String(safe(row, colCode) || '').trim();
+    if (!code) continue;
+    const th = String(safe(row, colTh) || '').trim();
+    const ser = String(safe(row, colSer) || '').trim();
+    const name = String(safe(row, colName) || '').trim() || `${code} ${th} ${ser}`.trim();
+    const note = String(safe(row, colNote) || '').trim();
+
+    const comps = [];
+    for (let k=0; k<pairs.length; k++){
+      const [mCol, pCol] = pairs[k];
+      const mat = String(safe(row, mCol) || '').trim();
+      let pct = toNum(safe(row, pCol));
+      if (!mat || pct <= 0) continue;
+      if (pct > 2) pct = pct / 100;
+      comps.push([mat, pct]);
+    }
+    if (!comps.length) continue;
+    const sum = comps.reduce((s,c)=>s+c[1], 0);
+    if (sum > 2) comps.forEach(c => c[1] = c[1] / 100);
+
+    recipes.push({ code, th, ser, name, key: `${code} ${th} ${ser}`.trim(), comps, note });
+  }
+
+  let clients = [];
+  const clientSheet = wb.SheetNames.find(s => /клиент/i.test(s));
+  if (clientSheet){
+    const cs = wb.Sheets[clientSheet];
+    const carr = XLSX.utils.sheet_to_json(cs, {header:1, defval:''});
+    let cCol = -1, cHeader = -1;
+    for (let i=0; i<Math.min(10, carr.length); i++){
+      const row = carr[i].map(c => String(c||'').toUpperCase().trim());
+      const idx = row.findIndex(c => c.includes('НАИМЕНОВАНИЕ'));
+      if (idx >= 0){ cCol = idx; cHeader = i; break; }
+    }
+    if (cCol >= 0){
+      for (let i = cHeader+1; i < carr.length; i++){
+        const name2 = String((carr[i]||[])[cCol] || '').trim();
+        if (name2) clients.push(name2);
+      }
+    }
+  }
+
+  return { recipes, clients, sheetName };
+}
+
+/* ============================================================
+   ПАРСЕР СЕБЕСТОИМОСТИ
+============================================================ */
+function parseCostFile(wb){
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+  if (!aoa.length) throw new Error('Пустой файл');
+
+  let hr = 0;
+  for (let i=0; i<Math.min(10, aoa.length); i++){
+    if (aoa[i].some(c => /код|артикул|наимен/i.test(String(c)))){ hr = i; break; }
+  }
+  const H = aoa[hr].map(c => String(c||'').toLowerCase().trim());
+  const findCol = (patterns) => { for (let j=0; j<H.length; j++) if (patterns.some(p => H[j].includes(p))) return j; return -1; };
+  const codeCol = findCol(['код','артикул']);
+  const priceCol = findCol(['цена','стоимост','себестоим']);
+  if (codeCol < 0 || priceCol < 0) throw new Error('Не найдены колонки «КОД» и «ЦЕНА»');
+
+  const safe = (row, idx) => (idx >= 0 && idx < row.length) ? row[idx] : '';
+  const map = {};
+  for (let i=hr+1; i<aoa.length; i++){
+    const row = aoa[i];
+    if (!row) continue;
+    const code = String(safe(row, codeCol) || '').trim();
+    const price = toNum(safe(row, priceCol));
+    if (code && price > 0) map[code] = price;
+  }
+  return map;
+}
+
+/* ============================================================
+   WAREHOUSE: RECIPE LOOKUP
+============================================================ */
+function buildKey(code, th, ser){
+  return normKey(`${code} ${th} ${ser}`);
+}
+function findRecipeByKey(){
+  const code = (v('w-shade')||'').trim();
+  const th = v('w-thickness');
+  const ser = v('w-series');
+  if (!code) return null;
+  const k = buildKey(code, th, ser);
+  return RECIPES.find(r => normKey(r.key) === k) || null;
+}
+function findRecipeByName(name){
+  const k = normKey(name);
+  return RECIPES.find(r => normKey(r.name) === k) || null;
+}
+function parseKit(kit){
+  const s = String(kit||'').trim();
+  const hc = s.match(/^(.+?)-HC$/i);
+  if (hc) return { code: hc[1].trim(), th: 'HC' };
+  const mm = s.match(/^(.+?)\s+(\d+)mm$/i);
+  if (mm) return { code: mm[1].trim(), th: mm[2] };
+  return null;
+}
+
+/* ============================================================
+   WAREHOUSE: STATE + RECALC
+============================================================ */
+let wState = {
+  components: [],
+  medium: null,
+  totals: { massNoLoss:0, massWithLoss:0, enamelMass:0, enamelLoss:0, mediumMass:0, mediumLoss:0 },
+  containers: [{name:'', qty:0}]
+};
+// ID текущей калькуляции — чтобы кнопки не создавали дубликаты
+let currentWarehouseCalcId = null;
+
+function getOrCreateCalcId(){
+  if (!currentWarehouseCalcId) currentWarehouseCalcId = Date.now();
+  return currentWarehouseCalcId;
+}
+
+function collectBatches(){
+  const map = {};
+  document.querySelectorAll('.w-batch').forEach(inp=>{
+    const i = inp.dataset.i;
+    if (i === 'medium') map._medium = inp.value;
+    else map[i] = inp.value;
+  });
+  return map;
+}
+
+function recalcWarehouse(){
+  const qty = n('w-qty');
+  const qtyTara = n('w-qty-tara');
+  const lossE = n('w-loss-enamel');
+  const lossM = n('w-loss-medium');
+  const medPct = n('w-medium-pct');
+
+  $('w-color-eval').value = (v('w-thickness') === 'HC') ? 'на стекле' : 'через стекло';
+
+  const recipe = findRecipeByKey();
+  const warnEl = $('w-recipe-warn');
+  const batches = collectBatches();
+
+  const tbody = $('w-mix-body');
+  tbody.innerHTML = '';
+  wState.components = [];
+  wState.medium = null;
+  wState.totals = { massNoLoss:0, massWithLoss:0, enamelMass:0, enamelLoss:0, mediumMass:0, mediumLoss:0 };
+
+  if (!recipe){
+    warnEl.classList.remove('hidden');
+    warnEl.innerHTML = `⚠ Рецептура не найдена для «${escapeHtml(v('w-shade'))} ${escapeHtml(v('w-thickness'))} ${escapeHtml(v('w-series'))}» (Столбец2). Проверьте оттенок/толщину/серию или загрузите рецептуры.`;
+    ['w-sum-pct','w-sum-mass','w-sum-per-tara','w-sum-loss','w-sum-total'].forEach(id => $(id).textContent = '—');
+    updateWarehouseTotals();
+    return;
+  }
+  warnEl.classList.add('hidden');
+  if (v('w-kit') !== recipe.name) $('w-kit').value = recipe.name;
+
+  let sumPct = 0, sumMass = 0, sumPerTara = 0, sumLoss = 0, sumTotal = 0;
+
+  recipe.comps.forEach((c, idx) => {
+    const [mat, pct] = c;
+    const mass = qty * pct;
+    const perTara = qtyTara * pct;
+    const loss = mass * lossE / 100;
+    const total = mass + loss;
+
+    wState.components.push({ mat, pct, mass, perTara, loss, total, batch: batches[idx] || '' });
+    wState.totals.enamelMass += mass;
+    wState.totals.enamelLoss += loss;
+
+    sumPct += pct; sumMass += mass; sumPerTara += perTara; sumLoss += loss; sumTotal += total;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><b>${escapeHtml(mat)}</b></td>
+      <td class="num">${(pct*100).toFixed(2)}</td>
+      <td class="num">${mass.toFixed(3)}</td>
+      <td class="num">${perTara.toFixed(3)}</td>
+      <td class="num">${loss.toFixed(3)}</td>
+      <td class="num">${total.toFixed(3)}</td>
+      <td><input class="w-batch small-input" data-i="${idx}" placeholder="№ партии" value="${escapeHtml(batches[idx] || '')}"></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (medPct > 0){
+    const pct = medPct / 100;
+    const mass = qty * pct;
+    const perTara = qtyTara * pct;
+    const loss = mass * lossM / 100;
+    const total = mass + loss;
+
+    wState.medium = { pct, mass, perTara, loss, total, batch: batches._medium || '' };
+    wState.totals.mediumMass = mass;
+    wState.totals.mediumLoss = loss;
+
+    const tr = document.createElement('tr');
+    tr.className = 'medium-row';
+    tr.innerHTML = `
+      <td><b>${MEDIUM_LABEL}</b><br><span style="font-size:10px;color:#92400e">сверх 100%</span></td>
+      <td class="num">${medPct.toFixed(2)}</td>
+      <td class="num">${mass.toFixed(3)}</td>
+      <td class="num">${perTara.toFixed(3)}</td>
+      <td class="num">${loss.toFixed(3)}</td>
+      <td class="num">${total.toFixed(3)}</td>
+      <td><input class="w-batch small-input" data-i="medium" placeholder="№ партии" value="${escapeHtml(batches._medium || '')}"></td>
+    `;
+    tbody.appendChild(tr);
+    sumTotal += total;
+  }
+
+  document.querySelectorAll('.w-batch').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const i = e.target.dataset.i;
+      if (i === 'medium'){ if (wState.medium) wState.medium.batch = e.target.value; }
+      else { if (wState.components[+i]) wState.components[+i].batch = e.target.value; }
+    });
+  });
+
+  wState.totals.massNoLoss = wState.totals.enamelMass + wState.totals.mediumMass;
+  wState.totals.massWithLoss = wState.totals.massNoLoss + wState.totals.enamelLoss + wState.totals.mediumLoss;
+
+  $('w-sum-pct').textContent = (sumPct*100).toFixed(2) + ' %';
+  $('w-sum-mass').textContent = sumMass.toFixed(3);
+  $('w-sum-per-tara').textContent = sumPerTara.toFixed(3);
+  $('w-sum-loss').textContent = sumLoss.toFixed(3);
+  $('w-sum-total').textContent = sumTotal.toFixed(3);
+
+  updateWarehouseTotals();
+}
+
+function updateWarehouseTotals(){
+  $('w-tt-mass-no-loss').textContent = wState.totals.massNoLoss.toFixed(3);
+  $('w-tt-mass-with-loss').textContent = wState.totals.massWithLoss.toFixed(3);
+  $('w-tt-enamel-loss').textContent = wState.totals.enamelLoss.toFixed(3);
+  $('w-tt-medium-loss').textContent = wState.totals.mediumLoss.toFixed(3);
+}
+
+/* ============================================================
+   WAREHOUSE: ТАРА
+============================================================ */
+function renderWarehouseContainers(){
+  const tb = $('w-containers-body');
+  tb.innerHTML = '';
+  wState.containers.forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    let opts = `<option value="">— выберите —</option>`;
+    CONTAINERS.forEach(c => {
+      opts += `<option value="${escapeHtml(c.name)}" ${c.name===r.name?'selected':''}>${escapeHtml(c.name)}</option>`;
+    });
+    tr.innerHTML = `
+      <td><select class="w-cont-name" data-i="${i}">${opts}</select></td>
+      <td><input class="w-cont-qty small-input" type="number" min="0" step="1" value="${r.qty||''}" data-i="${i}"></td>
+      <td><button class="icon-btn w-cont-del" data-i="${i}">✕</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('.w-cont-name').forEach(el=>{
+    el.addEventListener('change', e=>{ wState.containers[+e.target.dataset.i].name = e.target.value; });
+  });
+  tb.querySelectorAll('.w-cont-qty').forEach(el=>{
+    el.addEventListener('input', e=>{ wState.containers[+e.target.dataset.i].qty = parseFloat(e.target.value) || 0; });
+  });
+  tb.querySelectorAll('.w-cont-del').forEach(el=>{
+    el.addEventListener('click', e=>{
+      wState.containers.splice(+e.target.dataset.i, 1);
+      if (!wState.containers.length) wState.containers.push({name:'', qty:0});
+      renderWarehouseContainers();
+    });
+  });
+}
+
+/* ============================================================
+   WAREHOUSE: EVENTS
+============================================================ */
+['w-shade','w-series','w-thickness','w-qty','w-qty-tara','w-loss-enamel','w-loss-medium','w-medium-pct'].forEach(id=>{
+  $(id).addEventListener('input', recalcWarehouse);
+  $(id).addEventListener('change', recalcWarehouse);
+});
+$('w-kit').addEventListener('change', ()=>{
+  const kit = v('w-kit').trim();
+  if (!kit) return;
+  const byName = findRecipeByName(kit);
+  if (byName){
+    $('w-shade').value = byName.code;
+    $('w-thickness').value = byName.th;
+    $('w-series').value = byName.ser;
+    recalcWarehouse();
+    return;
+  }
+  const parsed = parseKit(kit);
+  if (parsed){
+    $('w-shade').value = parsed.code;
+    const opts = [...$('w-thickness').options].map(o=>o.value);
+    if (!opts.includes(parsed.th)){
+      const opt = document.createElement('option');
+      opt.value = parsed.th; opt.textContent = parsed.th;
+      $('w-thickness').appendChild(opt);
+    }
+    $('w-thickness').value = parsed.th;
+    recalcWarehouse();
+  }
+});
+$('w-add-container').addEventListener('click', ()=>{
+  wState.containers.push({name:'', qty:0});
+  renderWarehouseContainers();
+});
+$('w-add-client').addEventListener('click', ()=>{
+  const name = prompt('Название клиента:');
+  if (!name) return;
+  if (!CLIENTS.includes(name)){ CLIENTS.push(name); CLIENTS.sort(); saveClientsLS(); }
+  refreshClientSelects();
+  $('w-client').value = name;
+});
+
+/* ============================================================
+   WAREHOUSE: COLLECT + STORAGE
+============================================================ */
+function collectWarehouseCalc(){
+  const recipe = findRecipeByKey();
+  if (!recipe){ alert('Рецептура не найдена'); return null; }
+  if (!wState.components.length){ alert('Нет компонентов'); return null; }
+
+  return {
+    id: getOrCreateCalcId(),
+    date: v('w-date') || todayISO(),
+    invoice: v('w-invoice').trim(),
+    client: v('w-client'),
+    shade: v('w-shade').trim(),
+    series: v('w-series'),
+    thickness: v('w-thickness'),
+    kit: v('w-kit').trim(),
+    qty: n('w-qty'),
+    qtyTara: n('w-qty-tara'),
+    colorEval: v('w-color-eval'),
+    lossEnamel: n('w-loss-enamel'),
+    lossMedium: n('w-loss-medium'),
+    mediumPct: n('w-medium-pct'),
+    components: wState.components.map(c=>({...c})),
+    medium: wState.medium ? {...wState.medium} : null,
+    containers: wState.containers.filter(c=>c.name && c.qty>0).map(c=>({name:c.name, qty:+c.qty})),
+    totals: {...wState.totals},
+    result: {
+      mixer: v('w-mixer').trim(),
+      checker: v('w-checker').trim(),
+      deltaE: v('w-delta-e').trim(),
+      comment: v('w-comment').trim()
+    },
+    createdAt: new Date().toISOString(),
+    accounting: null,
+    sentToAccounting: false,
+    savedToReport: false
+  };
+}
+
+function addCalcToStorage(calc, extraFlags = {}){
+  const idx = CALCS.findIndex(c => c.id === calc.id);
+  if (idx >= 0){
+    // Сохраняем флаги, которые уже были
+    const prev = CALCS[idx];
+    CALCS[idx] = { ...prev, ...calc, ...extraFlags };
+  } else {
+    CALCS.push({ ...calc, ...extraFlags });
+  }
+  saveCalcsLS();
+  updateStats();
+}
+
+/* ============================================================
+   PRINT HTML — СКЛАД
+============================================================ */
+function buildPrintHTML(calc){
+  const c3 = x => (+x).toFixed(3);
+  const e = s => escapeHtml(s || '—');
+
+  let h = `<div class="doc-title">Калькуляция эмали — склад</div>`;
+  h += `<div class="doc-sub">№ счёта ${e(calc.invoice)} • ${fmtDate(calc.date)} • ${calcLabel(calc.id)}</div>`;
+
+  h += `<table class="doc-info">
+    <tr><td class="lbl">Клиент:</td><td>${e(calc.client)}</td><td class="lbl">RAL:</td><td><b>${e(calc.shade)}</b></td></tr>
+    <tr><td class="lbl">Комплектация:</td><td>${e(calc.kit)}</td><td class="lbl">Толщина / Серия:</td><td>${e(calc.thickness)} / ${e(calc.series)}</td></tr>
+    <tr><td class="lbl">Количество, кг:</td><td>${c3(calc.qty)}</td><td class="lbl">Смесь в 1 таре, кг:</td><td>${c3(calc.qtyTara)}</td></tr>
+    <tr><td class="lbl">Оценка цвета:</td><td>${e(calc.colorEval)}</td><td class="lbl">Потери:</td><td>эмали ${calc.lossEnamel}% / медиум ${calc.lossMedium}%</td></tr>
+  </table>`;
+
+  h += `<h3>Состав смеси</h3>
+  <table>
+    <thead><tr>
+      <th>Наименование</th><th class="num">Состав, %</th><th class="num">Состав, кг</th>
+      <th class="num">На 1 тару, кг</th><th class="num">Потери/Добавки, кг</th><th class="num">Общий расход, кг</th><th>№ партии</th>
+    </tr></thead><tbody>`;
+  calc.components.forEach(c=>{
+    h += `<tr>
+      <td>${e(c.mat)}</td>
+      <td class="num">${(c.pct*100).toFixed(2)}</td>
+      <td class="num">${c3(c.mass)}</td>
+      <td class="num">${c3(c.perTara)}</td>
+      <td class="num">${c3(c.loss)}</td>
+      <td class="num">${c3(c.total)}</td>
+      <td>${e(c.batch)}</td>
+    </tr>`;
+  });
+  if (calc.medium){
+    h += `<tr style="background:#fef3c7">
+      <td><i>${MEDIUM_LABEL}</i></td>
+      <td class="num">${(calc.medium.pct*100).toFixed(2)}</td>
+      <td class="num">${c3(calc.medium.mass)}</td>
+      <td class="num">${c3(calc.medium.perTara||0)}</td>
+      <td class="num">${c3(calc.medium.loss)}</td>
+      <td class="num">${c3(calc.medium.total)}</td>
+      <td>${e(calc.medium.batch)}</td>
+    </tr>`;
+  }
+  h += `</tbody></table>`;
+
+  h += `<div class="doc-totals">
+    <div><span>Вес смеси без потерь</span><b>${c3(calc.totals.massNoLoss)} кг</b></div>
+    <div><span>Вес смеси с потерями</span><b>${c3(calc.totals.massWithLoss)} кг</b></div>
+    <div><span>Потери по эмалям</span><b>${c3(calc.totals.enamelLoss)} кг</b></div>
+    <div><span>Потери по медиуму</span><b>${c3(calc.totals.mediumLoss)} кг</b></div>
+  </div>`;
+
+  if (calc.containers.length){
+    h += `<h3>Тара</h3>
+    <table><thead><tr><th>Наименование</th><th class="num">Кол-во, шт</th></tr></thead><tbody>`;
+    calc.containers.forEach(c=>{ h += `<tr><td>${e(c.name)}</td><td class="num">${c.qty}</td></tr>`; });
+    h += `</tbody></table>`;
+  }
+
+  h += `<h3>Результаты</h3>
+  <table class="sign-table"><tr>
+    <td><div class="sign-label">Смешал</div><div class="line">${e(calc.result.mixer)}</div></td>
+    <td><div class="sign-label">Проверил</div><div class="line">${e(calc.result.checker)}</div></td>
+    <td><div class="sign-label">Delta E</div><div class="line">${e(calc.result.deltaE)}</div></td>
+    <td><div class="sign-label">Комментарий</div><div class="line">${e(calc.result.comment)}</div></td>
+  </tr></table>`;
+
+  h += `<div class="doc-footer"><span>${calcLabel(calc.id)}</span><span>Сформировано: ${fmtDate(todayISO())}</span></div>`;
+  return h;
+}
+
+function buildPrintHTMLAccounting(calc){
+  const c2 = x => (+x).toFixed(2);
+  const c3 = x => (+x).toFixed(3);
+  const e = s => escapeHtml(s || '—');
+
+  let h = `<div class="doc-title">Расчёт себестоимости эмали</div>`;
+  h += `<div class="doc-sub">№ счёта ${e(calc.invoice)} • ${fmtDate(calc.date)} • ${calcLabel(calc.id)}</div>`;
+
+  h += `<table class="doc-info">
+    <tr><td class="lbl">Клиент:</td><td>${e(calc.client)}</td><td class="lbl">RAL:</td><td><b>${e(calc.shade)}</b></td></tr>
+    <tr><td class="lbl">Комплектация:</td><td>${e(calc.kit)}</td><td class="lbl">Количество, кг:</td><td>${c3(calc.qty)}</td></tr>
+  </table>`;
+
+  const acc = calc.accounting || { rows:[], mixTotal:0, tareTotal:0, grandTotal:0 };
+
+  h += `<h3>Себестоимость компонентов</h3>
+  <table><thead><tr>
+    <th>Наименование</th>
+    <th class="num">Состав, кг</th>
+    <th class="num">Потери/Доб., кг</th>
+    <th class="num">Общий расход, кг</th>
+    <th class="num">Цена, ₽/кг</th>
+    <th class="num">Стоимость без потерь, ₽</th>
+    <th class="num">Стоимость потерь, ₽</th>
+    <th class="num">Итого с потерями, ₽</th>
+  </tr></thead><tbody>`;
+  acc.rows.forEach(r=>{
+    h += `<tr>
+      <td>${e(r.mat)}</td>
+      <td class="num">${c3(r.mass)}</td>
+      <td class="num">${c3(r.loss)}</td>
+      <td class="num">${c3(r.cons)}</td>
+      <td class="num">${c2(r.price)}</td>
+      <td class="num">${c2(r.costNoLoss)}</td>
+      <td class="num">${c2(r.lossCost)}</td>
+      <td class="num">${c2(r.total)}</td>
+    </tr>`;
+  });
+  h += `</tbody><tfoot><tr><td colspan="7"><b>ИТОГО смесь с потерями</b></td><td class="num"><b>${c2(acc.mixTotal)}</b></td></tr></tfoot></table>`;
+
+  if (calc.containers.length){
+    h += `<h3>Тара</h3>
+    <table><thead><tr><th>Наименование</th><th class="num">Кол-во, шт</th><th class="num">Цена, ₽</th><th class="num">Стоимость, ₽</th></tr></thead><tbody>`;
+    calc.containers.forEach(c=>{
+      const cat = CONTAINERS.find(x => x.name === c.name) || {price:0};
+      h += `<tr><td>${e(c.name)}</td><td class="num">${c.qty}</td><td class="num">${c2(cat.price)}</td><td class="num">${c2(cat.price*c.qty)}</td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td colspan="3"><b>ИТОГО тара</b></td><td class="num"><b>${c2(acc.tareTotal)}</b></td></tr></tfoot></table>`;
+  }
+
+  h += `<div class="doc-totals">
+    <div><span>Себестоимость смеси с потерями</span><b>${c2(acc.mixTotal)} ₽</b></div>
+    <div><span>Стоимость тары</span><b>${c2(acc.tareTotal)} ₽</b></div>
+    <div class="total"><span>ИТОГО</span><b>${c2(acc.grandTotal)} ₽</b></div>
+  </div>`;
+
+  h += `<div class="doc-footer"><span>${calcLabel(calc.id)}</span><span>Сформировано: ${fmtDate(todayISO())}</span></div>`;
+  return h;
+}
+
+let printTitleBackup = 'Калькуляция эмали';
+function openPrintModal(html, filename){
+  printTitleBackup = document.title;
+  $('print-body').innerHTML = html;
+  $('print-modal').classList.remove('hidden');
+  if (filename) document.title = filename;
+}
+function closePrintModal(){
+  $('print-modal').classList.add('hidden');
+  document.title = printTitleBackup;
+}
+$('print-close').addEventListener('click', closePrintModal);
+$('print-go').addEventListener('click', ()=>{ window.print(); });
+$('print-modal').addEventListener('click', e=>{
+  if (e.target === $('print-modal')) closePrintModal();
+});
+
+/* ============================================================
+   СОХРАНЕНИЕ СКЛАДСКОЙ КАЛЬКУЛЯЦИИ В XLSX
+============================================================ */
+async function saveWarehouseXLSX(calc){
+  const aoa = [
+    ['КАЛЬКУЛЯЦИЯ СКЛАДА'],
+    [],
+    ['Дата составления', fmtDate(calc.date), '№ счёта', calc.invoice || ''],
+    ['Клиент', calc.client || '', 'RAL', calc.shade],
+    ['Комплектация', calc.kit, 'Толщина / Серия', `${calc.thickness} / ${calc.series}`],
+    ['Количество, кг', +calc.qty, 'Смесь в 1 таре, кг', +calc.qtyTara],
+    ['Оценка цвета', calc.colorEval, 'Потери', `эмали ${calc.lossEnamel}% / медиум ${calc.lossMedium}%`],
+    [],
+    ['Наименование', 'Состав, %', 'Состав, кг', 'На 1 тару, кг', 'Потери/Добавки, кг', 'Общий расход, кг', '№ партии']
+  ];
+  calc.components.forEach(c => {
+    aoa.push([c.mat, +(c.pct*100).toFixed(2), +c.mass.toFixed(3), +c.perTara.toFixed(3), +c.loss.toFixed(3), +c.total.toFixed(3), c.batch||'']);
+  });
+  if (calc.medium) {
+    aoa.push([MEDIUM_LABEL, +(calc.medium.pct*100).toFixed(2), +calc.medium.mass.toFixed(3), +(calc.medium.perTara||0).toFixed(3), +calc.medium.loss.toFixed(3), +calc.medium.total.toFixed(3), calc.medium.batch||'']);
+  }
+  aoa.push([]);
+  aoa.push(['Вес смеси без потерь, кг', +calc.totals.massNoLoss.toFixed(3)]);
+  aoa.push(['Вес смеси с потерями, кг', +calc.totals.massWithLoss.toFixed(3)]);
+  aoa.push(['Потери по эмалям, кг', +calc.totals.enamelLoss.toFixed(3)]);
+  aoa.push(['Потери по медиуму, кг', +calc.totals.mediumLoss.toFixed(3)]);
+  aoa.push([]);
+  if (calc.containers.length){
+    aoa.push(['ТАРА']);
+    aoa.push(['Наименование', 'Кол-во, шт']);
+    calc.containers.forEach(c => aoa.push([c.name, c.qty]));
+    aoa.push([]);
+  }
+  aoa.push(['Смешал', calc.result.mixer||'', '', 'Проверил', calc.result.checker||'']);
+  aoa.push(['Delta E', calc.result.deltaE||'']);
+  aoa.push(['Комментарий', calc.result.comment||'']);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:30},{wch:14},{wch:14},{wch:14},{wch:18},{wch:18},{wch:20}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Калькуляция');
+  const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  const filename = safeFilename(`Калькуляция_${calc.client||'клиент'}_${calc.shade}_${calc.date}`) + '.xlsx';
+  await saveOrDownload('calcs', filename, new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+}
+
+/* ============================================================
+   WAREHOUSE: BUTTON HANDLERS
+============================================================ */
+// 1. Передать в бухгалтерию
+$('w-btn-to-acct').addEventListener('click', ()=>{
+  const calc = collectWarehouseCalc();
+  if (!calc) return;
+  addCalcToStorage(calc, { sentToAccounting: true });
+  toast('Калькуляция передана в бухгалтерию');
+  // Переключаемся на вкладку бухгалтерии и сразу выбираем эту калькуляцию
+  switchTab('accounting');
+  currentAcctCalc = CALCS.find(c => c.id === calc.id) || null;
+  acctOverrides = {};
+  renderAccountingList();
+});
+
+// 2. Сохранить в папку (XLSX)
+$('w-btn-save-folder').addEventListener('click', async ()=>{
+  const calc = collectWarehouseCalc();
+  if (!calc) return;
+  // Сохраним в CALCS, чтобы данные не потерялись
+  addCalcToStorage(calc);
+  await saveWarehouseXLSX(calc);
+});
+
+// 3. Печать (только просмотр, без сохранения)
+$('w-btn-print').addEventListener('click', ()=>{
+  const calc = collectWarehouseCalc();
+  if (!calc) return;
+  const filename = safeFilename(`${calc.client||'клиент'}_${calc.shade}_${calc.date}`);
+  openPrintModal(buildPrintHTML(calc), filename);
+});
+
+// 4. Сохранить в отчёт (в CALCS, видно на вкладке Отчет)
+$('w-btn-save-report').addEventListener('click', ()=>{
+  const calc = collectWarehouseCalc();
+  if (!calc) return;
+  addCalcToStorage(calc, { savedToReport: true });
+  toast('Сохранено в отчёт. Откройте вкладку «Отчет для списания материалов»');
+});
+
+// 5. Сброс формы
+$('w-btn-reset').addEventListener('click', ()=>{
+  if (!confirm('Сбросить форму для новой калькуляции?')) return;
+  $('w-invoice').value = '';
+  $('w-shade').value = '';
+  $('w-kit').value = '';
+  $('w-qty').value = 15;
+  $('w-qty-tara').value = 15;
+  $('w-loss-enamel').value = 0.6;
+  $('w-loss-medium').value = 0.1;
+  $('w-medium-pct').value = 0;
+  $('w-mixer').value = '';
+  $('w-checker').value = '';
+  $('w-delta-e').value = '';
+  $('w-comment').value = '';
+  wState.containers = [{name:'', qty:0}];
+  renderWarehouseContainers();
+  // Новый ID для новой калькуляции
+  currentWarehouseCalcId = null;
+  recalcWarehouse();
+});
+
+/* ============================================================
+   ACCOUNTING
+   Бухгалтер вводит только итоговую стоимость с потерями по каждому материалу.
+   Всё остальное рассчитывается. Медиум участвует в расчёте.
+============================================================ */
+let currentAcctCalc = null;
+let acctOverrides = {};
+
+function defaultCostWithLoss(mat, cons, isMedium){
+  if (currentAcctCalc && currentAcctCalc.accounting && currentAcctCalc.accounting.materials){
+    const saved = currentAcctCalc.accounting.materials.find(x => x.mat === mat);
+    if (saved && saved.total !== undefined && saved.total !== null) return +saved.total;
+  }
+  const key = isMedium ? '3006' : mat;
+  const price = COSTS[key] || 0;
+  if (price > 0) return cons * price;
+  return 0;
+}
+
+function renderAccountingList(){
+  const list = $('a-calc-list');
+  // Показываем только те, что переданы в бухгалтерию
+  const sent = CALCS.filter(c => c.sentToAccounting === true);
+  const sorted = sent.sort((a,b)=>b.id - a.id);
+  if (!sorted.length){
+    list.innerHTML = '<div class="muted" style="padding:16px;text-align:center">Нет калькуляций, переданных в бухгалтерию.<br>На вкладке «Склад» нажмите «Передать в бухгалтерию».</div>';
+    $('a-detail-card').style.display = 'none';
+    return;
+  }
+  list.innerHTML = '';
+  sorted.forEach(c=>{
+    const div = document.createElement('div');
+    div.className = 'calc-item' + (currentAcctCalc && currentAcctCalc.id === c.id ? ' active' : '');
+    div.innerHTML = `
+      <div>
+        <div><b>${escapeHtml(c.shade||'—')} ${escapeHtml(c.kit||'')}</b></div>
+        <div class="meta">${fmtDate(c.date)} • ${escapeHtml(c.client||'—')} • ${calcLabel(c.id)}</div>
+      </div>
+      ${c.accounting ? '<span class="status-ok">✓ расчёт</span>' : '<span class="status-warn">ожидает</span>'}
+    `;
+    div.addEventListener('click', ()=>{
+      currentAcctCalc = c;
+      acctOverrides = {};
+      // Подтягиваем сохранённые значения
+      if (c.accounting && c.accounting.materials){
+        c.accounting.materials.forEach(m => { acctOverrides[m.mat] = m.total; });
+      }
+      renderAccountingList();
+    });
+    list.appendChild(div);
+  });
+  if (currentAcctCalc) renderAccountingDetail();
+}
+
+function renderAccountingDetail(){
+  if (!currentAcctCalc){ $('a-detail-card').style.display = 'none'; return; }
+  const c = currentAcctCalc;
+  $('a-detail-card').style.display = '';
+  $('a-header').innerHTML = `<b>${escapeHtml(c.shade)} ${escapeHtml(c.kit)}</b> • ${fmtDate(c.date)} • ${escapeHtml(c.client||'—')} • ${calcLabel(c.id)}`;
+
+  const tb = $('a-mix-body');
+  tb.innerHTML = '';
+
+  const rows = [];
+
+  const pushRow = (item, isMedium) => {
+    const totalWithLoss = (acctOverrides[item.mat] !== undefined)
+      ? acctOverrides[item.mat]
+      : defaultCostWithLoss(item.mat, item.total, isMedium);
+
+    const price = item.total > 0 ? totalWithLoss / item.total : 0;
+    const lossCost = item.loss * price;
+    const costNoLoss = item.mass * price;
+    const perKgCost = (item.pct || 0) * price;
+
+    rows.push({
+      mat: item.mat,
+      mass: item.mass,
+      loss: item.loss,
+      cons: item.total,
+      price, costNoLoss, lossCost,
+      total: totalWithLoss
+    });
+
+    const tr = document.createElement('tr');
+    if (isMedium) tr.className = 'medium-row';
+    tr.innerHTML = `
+      <td>${escapeHtml(item.mat)}</td>
+      <td class="num">${isMedium ? `${(item.pct*100).toFixed(2)}*` : (item.pct*100).toFixed(2)}</td>
+      <td class="num">${(+item.mass).toFixed(3)}</td>
+      <td class="num">${(+item.perTara||0).toFixed(3)}</td>
+      <td class="num">${(+item.loss).toFixed(3)}</td>
+      <td class="num">${(+item.total).toFixed(3)}</td>
+      <td class="num" data-cell="price">${price.toFixed(2)}</td>
+      <td class="num" data-cell="perkg">${perKgCost.toFixed(2)}</td>
+      <td class="num" data-cell="lossCost">${lossCost.toFixed(2)}</td>
+      <td class="num" data-cell="costNoLoss">${costNoLoss.toFixed(2)}</td>
+      <td class="num"><input class="a-total money-input" type="text" inputmode="decimal" data-mat="${escapeHtml(item.mat)}" value="${totalWithLoss.toFixed(2)}"></td>
+    `;
+    tb.appendChild(tr);
+  };
+
+  c.components.forEach(x => pushRow(x, false));
+  if (c.medium) pushRow(c.medium, true);
+
+  // Тара
+  const tbodyT = $('a-tare-body');
+  tbodyT.innerHTML = '';
+  let tareTotal = 0;
+  (c.containers||[]).forEach(ct=>{
+    const cat = CONTAINERS.find(x=>x.name===ct.name) || {price:0};
+    const cost = cat.price * ct.qty;
+    tareTotal += cost;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(ct.name)}</td>
+      <td class="num">${ct.qty}</td>
+      <td class="num">${cat.price.toFixed(2)}</td>
+      <td class="num">${cost.toFixed(2)}</td>
+    `;
+    tbodyT.appendChild(tr);
+  });
+  $('a-tare-sum').textContent = tareTotal.toFixed(2);
+
+  recomputeAccountingTotals();
+
+  // Ручной ввод стоимости с потерями — без re-render, чтобы не терять фокус
+  tb.querySelectorAll('.a-total').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const mat = e.target.dataset.mat;
+      const val2 = parseMoney(e.target.value);
+      acctOverrides[mat] = val2;
+      // Найдём строку и обновим вычисляемые ячейки
+      const tr = e.target.closest('tr');
+      const cells = tr.querySelectorAll('td');
+      // Найдём item
+      const allItems = [...c.components, ...(c.medium ? [c.medium] : [])];
+      const item = allItems.find(x => x.mat === mat);
+      if (!item) return;
+      const price = item.total > 0 ? val2 / item.total : 0;
+      const lossCost = item.loss * price;
+      const costNoLoss = item.mass * price;
+      const perKgCost = (item.pct || 0) * price;
+      const priceCell = tr.querySelector('[data-cell="price"]');
+      const perKgCell = tr.querySelector('[data-cell="perkg"]');
+      const lossCell = tr.querySelector('[data-cell="lossCost"]');
+      const costNoLossCell = tr.querySelector('[data-cell="costNoLoss"]');
+      if (priceCell) priceCell.textContent = price.toFixed(2);
+      if (perKgCell) perKgCell.textContent = perKgCost.toFixed(2);
+      if (lossCell) lossCell.textContent = lossCost.toFixed(2);
+      if (costNoLossCell) costNoLossCell.textContent = costNoLoss.toFixed(2);
+      recomputeAccountingTotals();
+    });
+    inp.addEventListener('blur', e=>{
+      // Форматируем значение после выхода из поля
+      const val2 = parseMoney(e.target.value);
+      e.target.value = val2.toFixed(2);
+    });
+  });
+}
+
+function recomputeAccountingTotals(){
+  if (!currentAcctCalc) return;
+  const c = currentAcctCalc;
+  const allItems = [...c.components, ...(c.medium ? [c.medium] : [])];
+
+  let mixTotal = 0;
+  const rows = [];
+  allItems.forEach(item => {
+    const isMedium = c.medium && item.mat === c.medium.mat;
+    const total = acctOverrides[item.mat] !== undefined
+      ? acctOverrides[item.mat]
+      : defaultCostWithLoss(item.mat, item.total, isMedium);
+    const price = item.total > 0 ? total / item.total : 0;
+    mixTotal += total;
+    rows.push({
+      mat: item.mat,
+      mass: item.mass,
+      loss: item.loss,
+      cons: item.total,
+      price: price,
+      costNoLoss: item.mass * price,
+      lossCost: item.loss * price,
+      total: total
+    });
+  });
+
+  let tareTotal = 0;
+  (c.containers||[]).forEach(ct=>{
+    const cat = CONTAINERS.find(x=>x.name===ct.name) || {price:0};
+    tareTotal += cat.price * ct.qty;
+  });
+
+  $('a-mix-sum').textContent = mixTotal.toFixed(2);
+  $('a-mix-total').textContent = mixTotal.toFixed(2);
+  $('a-tare-total').textContent = tareTotal.toFixed(2);
+  $('a-grand-total').textContent = (mixTotal + tareTotal).toFixed(2);
+
+  c._computed = { rows, mixTotal, tareTotal, grandTotal: mixTotal + tareTotal };
+}
+
+/* Кнопки на вкладке бухгалтерии */
+$('a-btn-save').addEventListener('click', async ()=>{
+  if (!currentAcctCalc || !currentAcctCalc._computed){ alert('Нет выбранной калькуляции'); return; }
+  const c = currentAcctCalc;
+  const comp = c._computed;
+  c.accounting = {
+    calculatedAt: new Date().toISOString(),
+    rows: comp.rows,
+    materials: comp.rows.map(r => ({ mat: r.mat, total: r.total })),
+    mixTotal: comp.mixTotal,
+    tareTotal: comp.tareTotal,
+    grandTotal: comp.grandTotal
+  };
+  const idx = CALCS.findIndex(x => x.id === c.id);
+  if (idx >= 0) CALCS[idx] = c;
+  saveCalcsLS();
+
+  const aoa = [
+    ['РАСЧЁТ СЕБЕСТОИМОСТИ СМЕСИ'],
+    ['Дата', fmtDate(c.date), 'Счёт', c.invoice || '', 'Клиент', c.client || ''],
+    ['RAL', c.shade, 'Комплектация', c.kit, 'Кол-во, кг', c.qty],
+    [],
+    ['Наименование', 'Состав, кг', 'Потери/Доб., кг', 'Общий расход, кг', 'Цена, ₽/кг', 'Стоимость без потерь, ₽', 'Стоимость потерь, ₽', 'Итого с потерями, ₽']
+  ];
+  comp.rows.forEach(r=>{
+    aoa.push([r.mat, +r.mass.toFixed(3), +r.loss.toFixed(3), +r.cons.toFixed(3), +r.price.toFixed(2), +r.costNoLoss.toFixed(2), +r.lossCost.toFixed(2), +r.total.toFixed(2)]);
+  });
+  aoa.push(['ИТОГО смесь с потерями', '', '', '', '', '', '', +comp.mixTotal.toFixed(2)]);
+  aoa.push([]);
+  aoa.push(['ТАРА']);
+  aoa.push(['Наименование', 'Кол-во, шт', 'Цена, ₽', 'Стоимость, ₽']);
+  (c.containers||[]).forEach(ct=>{
+    const cat = CONTAINERS.find(x=>x.name===ct.name) || {price:0};
+    aoa.push([ct.name, ct.qty, +cat.price.toFixed(2), +(cat.price*ct.qty).toFixed(2)]);
+  });
+  aoa.push(['ИТОГО тара', '', '', +comp.tareTotal.toFixed(2)]);
+  aoa.push([]);
+  aoa.push(['ИТОГО СЕБЕСТОИМОСТЬ', '', '', '', '', '', '', +comp.grandTotal.toFixed(2)]);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Бухгалтерия');
+  const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  const filename = safeFilename(`Бухгалтерия_${c.shade}_${c.date}_${calcLabel(c.id).replace('#','')}`) + '.xlsx';
+  await saveOrDownload('calcs', filename, new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  renderAccountingList();
+});
+
+$('a-btn-print').addEventListener('click', ()=>{
+  if (!currentAcctCalc || !currentAcctCalc._computed){ alert('Нет выбранной калькуляции'); return; }
+  const c = currentAcctCalc;
+  c.accounting = {
+    calculatedAt: new Date().toISOString(),
+    rows: c._computed.rows,
+    materials: c._computed.rows.map(r => ({ mat: r.mat, total: r.total })),
+    mixTotal: c._computed.mixTotal,
+    tareTotal: c._computed.tareTotal,
+    grandTotal: c._computed.grandTotal
+  };
+  const filename = safeFilename(`Себестоимость_${c.client||'клиент'}_${c.shade}_${c.date}`);
+  openPrintModal(buildPrintHTMLAccounting(c), filename);
+});
+
+/* ============================================================
+   REPORT — по шаблону складского учёта
+============================================================ */
+function flattenReport(){
+  const rows = [];
+  CALCS.forEach(c=>{
+    const code = c.kit || `${c.shade} ${c.thickness||''}mm`.trim();
+    c.components.forEach(comp=>{
+      rows.push({
+        date: c.date, operation: OP_MIX, name: comp.mat,
+        qty: comp.total, batch: comp.batch || '',
+        doc: c.invoice || '', client: c.client || '',
+        code, note: '', type: 'Эмаль', calcId: c.id
+      });
+    });
+    if (c.medium){
+      rows.push({
+        date: c.date, operation: OP_MIX, name: MEDIUM_MAT,
+        qty: c.medium.total, batch: c.medium.batch || '',
+        doc: c.invoice || '', client: c.client || '',
+        code, note: '', type: 'Медиум', calcId: c.id
+      });
+    }
+    (c.containers||[]).forEach(ct=>{
+      rows.push({
+        date: c.date, operation: OP_TARE, name: ct.name,
+        qty: ct.qty, batch: '',
+        doc: c.invoice || '', client: c.client || '',
+        code, note: 'Тара, шт', type: 'Тара', calcId: c.id
+      });
+    });
+  });
+  return rows;
+}
+
+function getFilteredReport(){
+  const from = v('r-from'), to = v('r-to'), type = v('r-type'), client = v('r-client');
+  return flattenReport().filter(r=>{
+    if (from && r.date < from) return false;
+    if (to && r.date > to) return false;
+    if (type !== 'all' && r.type !== type) return false;
+    if (client && r.client !== client) return false;
+    return true;
+  }).sort((a,b)=> a.date === b.date ? b.calcId - a.calcId : (a.date < b.date ? 1 : -1));
+}
+
+function renderReport(){
+  const rows = getFilteredReport();
+  const tb = $('r-body');
+  tb.innerHTML = '';
+  if (!rows.length){
+    tb.innerHTML = '<tr><td colspan="9" class="muted" style="text-align:center;padding:20px">Нет данных за выбранный период</td></tr>';
+  } else {
+    rows.forEach(r=>{
+      const tr = document.createElement('tr');
+      const qtyDisplay = r.type === 'Тара' ? `${r.qty} шт` : (+r.qty).toFixed(3).replace(/\.?0+$/,'');
+      tr.innerHTML = `
+        <td>${fmtDate(r.date)}</td>
+        <td>${escapeHtml(r.operation)}</td>
+        <td>${escapeHtml(r.name)}</td>
+        <td class="num">${qtyDisplay}</td>
+        <td>${escapeHtml(r.batch)}</td>
+        <td>${escapeHtml(r.doc)}</td>
+        <td>${escapeHtml(r.client)}</td>
+        <td>${escapeHtml(r.code)}</td>
+        <td>${escapeHtml(r.note)}</td>
+      `;
+      tb.appendChild(tr);
+    });
+  }
+  const enamels = rows.filter(r=>r.type==='Эмаль');
+  const mediums = rows.filter(r=>r.type==='Медиум');
+  const taras = rows.filter(r=>r.type==='Тара');
+  $('r-totals').innerHTML = `
+    <div><span>Строк в отчёте</span><b>${rows.length}</b></div>
+    <div><span>Эмали, кг</span><b>${enamels.reduce((s,r)=>s+ +r.qty,0).toFixed(3)}</b></div>
+    <div><span>Медиум, кг</span><b>${mediums.reduce((s,r)=>s+ +r.qty,0).toFixed(3)}</b></div>
+    <div><span>Тара, шт</span><b>${taras.reduce((s,r)=>s+ +r.qty,0)}</b></div>
+  `;
+}
+
+$('r-export').addEventListener('click', async ()=>{
+  const rows = getFilteredReport();
+  if (!rows.length){ alert('Нет данных для экспорта'); return; }
+  const aoa = [
+    ['ДАТА ОПЕРАЦИИ','ОПЕРАЦИЯ','НАИМЕНОВАНИЕ МАТЕРИАЛА','КОЛ-ВО, КГ','ПАРТИЯ','№ ДОКУМЕНТА','КОНТРАГЕНТ','КОД СМЕСИ','ПРИМЕЧАНИЕ']
+  ];
+  rows.forEach(r=>{
+    aoa.push([
+      fmtDate(r.date),
+      r.operation,
+      r.name,
+      r.type === 'Тара' ? r.qty : +(+r.qty).toFixed(3),
+      r.batch,
+      r.doc,
+      r.client,
+      r.code,
+      r.note
+    ]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:14},{wch:16},{wch:26},{wch:12},{wch:12},{wch:12},{wch:28},{wch:20},{wch:16}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Лист1');
+  const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  const fname = safeFilename(`Отчет_списание_${v('r-from')||'all'}_${v('r-to')||'all'}`) + '.xlsx';
+  await saveOrDownload('reports', fname, new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+});
+
+['r-from','r-to','r-type','r-client'].forEach(id=>{
+  $(id).addEventListener('input', renderReport);
+  $(id).addEventListener('change', renderReport);
+});
+$('r-today').addEventListener('click', ()=>{
+  $('r-from').value = todayISO();
+  $('r-to').value = todayISO();
+  renderReport();
+});
+$('r-clear').addEventListener('click', ()=>{
+  $('r-from').value = '';
+  $('r-to').value = '';
+  $('r-type').value = 'all';
+  $('r-client').value = '';
+  renderReport();
+});
+$('r-delete').addEventListener('click', ()=>{
+  if (!confirm('Удалить все калькуляции из отчёта?')) return;
+  CALCS = [];
+  saveCalcsLS();
+  renderReport();
+  renderAccountingList();
+  updateStats();
+});
+
+/* ============================================================
+   SETTINGS
+============================================================ */
+function renderSettings(){
+  renderContainersSettings();
+  renderClientsSettings();
+  updateStats();
+  updatePathsUI();
+}
+
+function renderContainersSettings(){
+  const tb = $('s-containers-body');
+  tb.innerHTML = '';
+  CONTAINERS.forEach((c,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input data-i="${i}" data-f="name" value="${escapeHtml(c.name)}"></td>
+      <td class="num"><input type="number" min="0" step="0.01" data-i="${i}" data-f="price" value="${c.price||''}"></td>
+      <td><button class="icon-btn" data-del="${i}">✕</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const i = +e.target.dataset.i, f = e.target.dataset.f;
+      if (f === 'price') CONTAINERS[i].price = parseFloat(e.target.value) || 0;
+      else CONTAINERS[i].name = e.target.value;
+      saveContainersLS();
+    });
+  });
+  tb.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      CONTAINERS.splice(+btn.dataset.del, 1);
+      saveContainersLS();
+      renderContainersSettings();
+      renderWarehouseContainers();
+    });
+  });
+}
+
+function renderClientsSettings(){
+  const tb = $('s-clients-body');
+  tb.innerHTML = '';
+  CLIENTS.forEach((c,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(c)}</td><td><button class="icon-btn" data-del="${i}">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      CLIENTS.splice(+btn.dataset.del, 1);
+      saveClientsLS();
+      renderClientsSettings();
+      refreshClientSelects();
+    });
+  });
+}
+
+async function updatePathsUI(){
+  const el = $('s-paths');
+  el.innerHTML = '';
+  for (const key of PATH_KEYS){
+    const h = await getHandle(key);
+    const names = JSON.parse(localStorage.getItem(LS.pathNames)||'{}');
+    const name = h ? (names[key] || h.name) : 'не выбрана';
+    const ok = h ? await h.queryPermission({mode:'readwrite'}) === 'granted' : false;
+    const row = document.createElement('div');
+    row.className = 'path-row';
+    row.innerHTML = `
+      <div class="path-label">${PATH_LABELS[key]}</div>
+      <div class="path-value ${h?'ok':''}">${h ? '📁 ' + escapeHtml(name) : '—'}</div>
+      <div class="${h && ok ? 'status-ok' : 'status-warn'}">${h ? (ok ? '✓ доступ' : '⚠ нужно подтверждение') : 'не выбрана'}</div>
+      <button class="btn sm" data-pick="${key}">${h ? 'Сменить' : 'Выбрать'}</button>
+    `;
+    el.appendChild(row);
+  }
+  el.querySelectorAll('[data-pick]').forEach(b=>{
+    b.addEventListener('click', ()=>pickFolder(b.dataset.pick));
+  });
+}
+
+$('s-check-access').addEventListener('click', async ()=>{
+  for (const key of PATH_KEYS){
+    const h = await getHandle(key);
+    if (h) await ensurePerm(h, 'readwrite');
+  }
+  updatePathsUI();
+  toast('Проверка доступа выполнена');
+});
+
+$('s-add-client').addEventListener('click', ()=>{
+  const name = prompt('Название клиента:');
+  if (!name) return;
+  if (!CLIENTS.includes(name)){ CLIENTS.push(name); CLIENTS.sort(); saveClientsLS(); }
+  renderClientsSettings();
+  refreshClientSelects();
+  updateStats();
+});
+$('s-add-container').addEventListener('click', ()=>{
+  CONTAINERS.push({name:'Новая тара', price:0});
+  saveContainersLS();
+  renderContainersSettings();
+  renderWarehouseContainers();
+});
+$('s-clear-calcs').addEventListener('click', ()=>{
+  if (!confirm('Удалить все сохранённые калькуляции?')) return;
+  CALCS = [];
+  currentWarehouseCalcId = null;
+  saveCalcsLS();
+  updateStats();
+  renderAccountingList();
+  renderReport();
+  toast('Калькуляции очищены');
+});
+
+function renderFsNotice(){
+  if (!FS_SUPPORTED){
+    $('s-fs-notice').innerHTML = `<div class="warn">⚠ Браузер не поддерживает работу с папками. Работают только загрузка/скачивание файлов. Для полной функциональности используйте Chrome или Edge.</div>`;
+  } else {
+    $('s-fs-notice').innerHTML = '';
+  }
+}
+
+/* ============================================================
+   LOAD RECIPES / COSTS
+============================================================ */
+async function loadRecipesFromFolder(){
+  const status = $('s-recipes-status');
+  status.innerHTML = '<span class="muted">Ищем .xlsx в папке рецептур…</span>';
+  try {
+    const entry = await findFileInFolder('recipes', name => name.toLowerCase().endsWith('.xlsx'));
+    if (!entry) throw new Error('В папке не найден .xlsx');
+    const file = await entry.getFile();
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const {recipes, clients, sheetName} = parseRecipeFile(wb);
+    if (!recipes.length) throw new Error('Не найдено ни одной рецептуры');
+    RECIPES = recipes;
+    saveRecipes();
+    if (clients.length){ CLIENTS = clients; saveClientsLS(); }
+    refreshShadeAndKitLists();
+    refreshClientSelects();
+    renderSettings();
+    recalcWarehouse();
+    updateStats();
+    status.innerHTML = `<span class="status-ok">✓ Загружено ${recipes.length} рецептур из «${escapeHtml(file.name)}»${clients.length ? ' + '+clients.length+' клиентов' : ''}</span>`;
+    toast('Рецептуры загружены: ' + recipes.length);
+  } catch(e){
+    status.innerHTML = `<span class="status-err">✕ ${escapeHtml(e.message)}</span>`;
+  }
+}
+async function loadRecipesFromFile(file){
+  const status = $('s-recipes-status');
+  status.innerHTML = `<span class="muted">Читаем «${escapeHtml(file.name)}»…</span>`;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const {recipes, clients, sheetName} = parseRecipeFile(wb);
+    if (!recipes.length) throw new Error('Не найдено ни одной рецептуры');
+    RECIPES = recipes;
+    saveRecipes();
+    if (clients.length){ CLIENTS = clients; saveClientsLS(); }
+    refreshShadeAndKitLists();
+    refreshClientSelects();
+    renderSettings();
+    recalcWarehouse();
+    updateStats();
+    status.innerHTML = `<span class="status-ok">✓ Загружено ${recipes.length} рецептур из «${escapeHtml(file.name)}»${clients.length ? ' + '+clients.length+' клиентов' : ''}</span>`;
+    toast('Рецептуры загружены: ' + recipes.length);
+  } catch(e){
+    status.innerHTML = `<span class="status-err">✕ ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+async function loadCostsFromFolder(){
+  const status = $('s-costs-status');
+  status.innerHTML = '<span class="muted">Ищем .xlsx в папке себестоимости…</span>';
+  try {
+    const entry = await findFileInFolder('costs', name => name.toLowerCase().endsWith('.xlsx'));
+    if (!entry) throw new Error('В папке не найден .xlsx');
+    const file = await entry.getFile();
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const map = parseCostFile(wb);
+    if (!Object.keys(map).length) throw new Error('Не распознаны позиции');
+    COSTS = map;
+    saveCosts();
+    updateStats();
+    status.innerHTML = `<span class="status-ok">✓ Загружено ${Object.keys(map).length} позиций из «${escapeHtml(file.name)}»</span>`;
+    toast('Себестоимость загружена: ' + Object.keys(map).length);
+  } catch(e){
+    status.innerHTML = `<span class="status-err">✕ ${escapeHtml(e.message)}</span>`;
+  }
+}
+async function loadCostsFromFile(file){
+  const status = $('s-costs-status');
+  status.innerHTML = `<span class="muted">Читаем «${escapeHtml(file.name)}»…</span>`;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf);
+    const map = parseCostFile(wb);
+    if (!Object.keys(map).length) throw new Error('Не распознаны позиции');
+    COSTS = map;
+    saveCosts();
+    updateStats();
+    status.innerHTML = `<span class="status-ok">✓ Загружено ${Object.keys(map).length} позиций из «${escapeHtml(file.name)}»</span>`;
+    toast('Себестоимость загружена: ' + Object.keys(map).length);
+  } catch(e){
+    status.innerHTML = `<span class="status-err">✕ ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+$('s-load-recipes').addEventListener('click', loadRecipesFromFolder);
+$('s-load-recipes-file').addEventListener('click', ()=>$('s-recipe-file').click());
+$('s-recipe-file').addEventListener('change', e=>{
+  if (e.target.files[0]) loadRecipesFromFile(e.target.files[0]);
+  e.target.value = '';
+});
+$('s-load-costs').addEventListener('click', loadCostsFromFolder);
+$('s-load-costs-file').addEventListener('click', ()=>$('s-costs-file').click());
+$('s-costs-file').addEventListener('change', e=>{
+  if (e.target.files[0]) loadCostsFromFile(e.target.files[0]);
+  e.target.value = '';
+});
+
+/* ============================================================
+   STATS
+============================================================ */
+function updateStats(){
+  $('s-stat-recipes').textContent = RECIPES.length;
+  $('s-stat-costs').textContent = Object.keys(COSTS).length;
+  $('s-stat-clients').textContent = CLIENTS.length;
+  $('s-stat-calcs').textContent = CALCS.length;
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+function init(){
+  loadFromLS();
+  $('w-date').value = todayISO();
+  refreshShadeAndKitLists();
+  refreshClientSelects();
+  wState.containers = [{name:'', qty:0}];
+  renderWarehouseContainers();
+  renderFsNotice();
+  updatePathsUI();
+  updateStats();
+  recalcWarehouse();
+  renderAccountingList();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

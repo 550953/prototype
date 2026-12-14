@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Макет плетения на колышках</title>
+<meta name="claude:search" content="Интерактивная 3D-модель плетения двойным скрученным шнуром на деревянных колышках между двумя металлическими штырями. Рисунок строится алгоритмом: меняются число колышков, рядов, сторона скрутки (S или Z) и цвета. Вращается мышью, масштабируется колёсиком.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#d8d8d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--bd:#3a3a3a}}
+:root[data-theme="dark"]{--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--bd:#3a3a3a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:16px;max-width:980px;margin:0 auto}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 16px;margin-bottom:12px;font-size:13px}
+.ctl label{display:flex;align-items:center;gap:8px;color:var(--mut)}
+.ctl input[type=range]{flex:1;min-width:0}
+.ctl b{color:var(--fg);min-width:18px}
+.ctl select,.ctl input[type=color]{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:2px 6px;height:28px}
+#wrap{width:100%;height:480px;touch-action:none;cursor:grab;border-radius:12px;border:1px solid var(--bd);overflow:hidden}
+.hint{margin-top:8px;font-size:12px;color:var(--mut);text-align:center}
+</style></head><body>
+<div class="ctl">
+<label>Колышков <input type="range" id="pegs" min="2" max="12" value="4"><b id="pegsV">4</b></label>
+<label>Рядов <input type="range" id="rows" min="1" max="6" value="2"><b id="rowsV">2</b></label>
+<label>Ход <select id="mode"><option value="ser">Туда-обратно (разворот)</option><option value="sep">Каждый ряд отдельно</option></select></label>
+<label>Скрутка <select id="hand"><option value="1">Z (диагональ /)</option><option value="-1">S (диагональ \)</option></select></label>
+<label>Шнур 1 <input type="color" id="cA" value="#647630"></label>
+<label>Шнур 2 <input type="color" id="cB" value="#ebdebe"></label>
+<label><input type="checkbox" id="alt"> Менять цвета рядов (отдельные)</label>
+<label><input type="checkbox" id="multi" checked> Разные колышки</label>
+<label>Цвет колышков <input type="color" id="peg" value="#7a2f22"></label>
+</div>
+<div id="wrap"></div>
+<div class="hint">Вращение: тянуть мышью или пальцем • Масштаб: колёсико мыши</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var wrap=$('wrap'),H=480,W=wrap.clientWidth||680;
+var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setSize(W,H);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+wrap.appendChild(renderer.domElement);
+var scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,W/H,0.1,200);
+camera.position.set(0,0.8,22);
+
+// карта окружения для блеска металла
+var ec=document.createElement('canvas');ec.width=512;ec.height=256;
+var ex=ec.getContext('2d'),g=ex.createLinearGradient(0,0,0,256);
+g.addColorStop(0,'#ffffff');g.addColorStop(0.45,'#aab4be');g.addColorStop(0.55,'#6d757d');g.addColorStop(1,'#2b2f34');
+ex.fillStyle=g;ex.fillRect(0,0,512,256);
+ex.fillStyle='#ffffff';ex.fillRect(60,50,80,40);ex.fillRect(300,40,120,30);
+ex.fillStyle='#1d2024';ex.fillRect(200,110,50,60);
+var et=new THREE.CanvasTexture(ec);et.mapping=THREE.EquirectangularReflectionMapping;et.encoding=THREE.sRGBEncoding;
+scene.environment=new THREE.PMREMGenerator(renderer).fromEquirectangular(et).texture;
+scene.add(new THREE.HemisphereLight(0xffffff,0x55504a,0.55));
+var key=new THREE.DirectionalLight(0xffffff,1.4);key.position.set(5,8,8);scene.add(key);
+var rim=new THREE.DirectionalLight(0xbcd0ff,0.55);rim.position.set(-6,2,-5);scene.add(rim);
+
+function shade(h,f){var n=parseInt(h.slice(1),16);
+  return '#'+[n>>16&255,n>>8&255,n&255].map(function(v){return ('0'+Math.max(0,Math.min(255,Math.round(v*f))).toString(16)).slice(-2)}).join('')}
+
+function wood(base,seed){
+  var dark=shade(base,.6),light=shade(base,1.35);
+  var c=document.createElement('canvas');c.width=256;c.height=1024;
+  var x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,256,1024);
+  var s=seed;function r(){s=(s*9301+49297)%233280;return s/233280}
+  for(var i=0;i<260;i++){
+    var px=r()*256,w=0.6+r()*2.6,amp=1+r()*4,f=0.004+r()*0.01,ph=r()*6;
+    x.strokeStyle=r()<0.5?dark:light;x.globalAlpha=0.12+r()*0.28;x.lineWidth=w;x.beginPath();
+    for(var y=0;y<=1024;y+=16){var xx=px+Math.sin(y*f+ph)*amp;if(y===0)x.moveTo(xx,y);else x.lineTo(xx,y)}
+    x.stroke();
+  }
+  var t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+var wc={};
+function woodC(b,s){var k=b+s;return wc[k]||(wc[k]=wood(b,s))}
+
+function lathe(R,L,b){
+  var p=[new THREE.Vector2(0,-L/2)],n=6,i,a;
+  for(i=0;i<=n;i++){a=i/n*Math.PI/2;p.push(new THREE.Vector2(R-b+Math.sin(a)*b,-L/2+b-Math.cos(a)*b))}
+  for(i=0;i<=n;i++){a=i/n*Math.PI/2;p.push(new THREE.Vector2(R-b+Math.cos(a)*b,L/2-b+Math.sin(a)*b))}
+  p.push(new THREE.Vector2(0,L/2));
+  return new THREE.LatheGeometry(p,64);
+}
+
+function ropeTex(base){
+  var groove=shade(base,.35),hi=shade(base,1.25);
+  var c=document.createElement('canvas');c.width=128;c.height=128;
+  var x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,128,128);
+  var s=128/3,k;
+  for(k=-5;k<=7;k++){
+    x.strokeStyle=hi;x.globalAlpha=0.55;x.lineWidth=12;x.beginPath();
+    x.moveTo(-128,k*s+s*0.5-s);x.lineTo(256,k*s+s*0.5+2*s);x.stroke();
+    x.strokeStyle=groove;x.globalAlpha=0.95;x.lineWidth=8;x.beginPath();
+    x.moveTo(-128,k*s-s);x.lineTo(256,k*s+2*s);x.stroke();
+  }
+  var t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+
+var metal=new THREE.MeshStandardMaterial({color:0xc4ccd4,metalness:1,roughness:0.28,envMapIntensity:1.2});
+metal.userData.keep=true;
+var group=new THREE.Group();group.position.y=0.05;scene.add(group);
+
+// ---- параметры геометрии ----
+var R=0.5,L0=6,rr=0.145,PITCH=2.5,ROWP=0.75;
+var A=R+rr+0.03,Ay=rr+0.03,E=0.17+rr+0.025,K=8;   // A — вынос шнура по Z, Ay — разнос по Y в перекрёстке, E — обхват штыря
+var POGS=['#46545e','#7a2f22','#4a2c17','#e3bd82'],SEEDS=[29,19,3,11];
+
+// Алгоритм нити s, P проходов (вперёд, назад, ...). θ=π·(x−x0)/pitch + база + p·π:
+// на колышках θ кратен π → нить строго спереди (cos=+1) или сзади (cos=−1), между колышками нити
+// меняются местами, знак h задаёт сторону скрутки. Между штырём и ближайшим колышком нити НЕ
+// пересекаются: поэтому и начальная петля, и разворот охватывают сразу штырь и один колышек.
+function strandPts(s,yc,x0,N,h,P){
+  var xs=x0-PITCH,xe=x0+N*PITCH,xl=xe-PITCH,pts=[],sg=s?1:-1,p,i,f,d;
+  function V(x,y,z){pts.push(new THREE.Vector3(x,y,z))}
+  function rad(a){return a*Math.PI/180}
+  function Z(x,q){return A*Math.cos(Math.PI*(x-x0)/PITCH+(s?0:Math.PI)+q*Math.PI)}
+  for(f=90;f>=0;f-=15)V(xs-E*Math.sin(rad(f)),yc,Z(x0,0)*Math.cos(rad(f))); // сгиб на начальном штыре
+  for(p=0;p<P;p++){
+    d=p%2?-1:1;
+    var y0=yc+p*ROWP,xa=d>0?x0:xl,xb=d>0?xl:x0,rA=d>0?xs:xe,rB=d>0?xe:xs,n=(N-1)*K;
+    V(rA+d*PITCH/2,y0,Z(xa,p));
+    for(i=0;i<=n;i++){var x=xa+d*i*PITCH/K,th=Math.PI*(x-x0)/PITCH+(s?0:Math.PI)+p*Math.PI;V(x,y0+h*Ay*Math.sin(th),A*Math.cos(th))}
+    var zl=Z(xb,p);
+    V(xb+d*PITCH/2,y0,zl);V(rB,y0,zl);
+    if(p<P-1){ // разворот: хвост обходит штырь снаружи, меняет сторону и уходит в следующий ряд
+      for(f=15;f<=180;f+=15)V(rB+d*E*Math.sin(rad(f)),y0+ROWP*f/180+sg*Ay*Math.sin(rad(f)),zl*Math.cos(rad(f)));
+    }else{ // свободные концы на последнем штыре
+      for(f=14;f<=70;f+=14)V(rB+d*E*Math.sin(rad(f)),y0,zl*Math.cos(rad(f)));
+    }
+  }
+  return pts;
+}
+
+function rope(pts,base){
+  var cv=new THREE.CatmullRomCurve3(pts,false,'centripetal',0.35),len=cv.getLength(),tex=ropeTex(base);
+  tex.repeat.set(Math.max(1,len/0.55),1);
+  var mat=new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:0.75,roughness:0.9,metalness:0});
+  mat.userData.dm=true;
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(cv,Math.ceil(len*65),rr,24,false),mat));
+  var cap=new THREE.Mesh(new THREE.SphereGeometry(rr,20,14),new THREE.MeshStandardMaterial({color:base,roughness:0.92}));
+  cap.position.copy(pts[pts.length-1]);group.add(cap);
+}
+
+var curN=4;
+function clear(){
+  while(group.children.length){
+    var o=group.children.pop(),m=o.material;
+    if(o.geometry)o.geometry.dispose();
+    if(m&&!m.userData.keep){if(m.userData.dm&&m.map)m.map.dispose();m.dispose()}
+  }
+}
+
+function build(){
+  var N=+$('pegs').value,Rw=+$('rows').value,h=+$('hand').value,i,r,s;
+  curN=N;clear();
+  var L=Math.max(L0,Rw*ROWP+1.4),x0=-(N-1)*PITCH/2,xs=x0-PITCH,xe=x0+N*PITCH;
+  for(i=0;i<N;i++){
+    var base=$('multi').checked?POGS[i%4]:$('peg').value;
+    var m=new THREE.Mesh(lathe(R,L,0.07),new THREE.MeshStandardMaterial({map:woodC(base,SEEDS[i%4]+7*(i>>2)),roughness:0.55,metalness:0}));
+    m.position.x=x0+i*PITCH;group.add(m);
+  }
+  [xs,xe].forEach(function(x){var rod=new THREE.Mesh(lathe(0.17,L+0.6,0.04),metal);rod.position.x=x;group.add(rod)});
+  var ser=$('mode').value==='ser';
+  for(r=0;r<(ser?1:Rw);r++){
+    var yc=(r-(Rw-1)/2)*ROWP,sw=$('alt').checked&&r%2;
+    var cols=sw?[$('cB').value,$('cA').value]:[$('cA').value,$('cB').value];
+    for(s=0;s<2;s++)rope(strandPts(s,yc,x0,N,h,ser?Rw:1),cols[s]);
+    var seam=new THREE.Mesh(new THREE.CylinderGeometry(rr*1.07,rr*1.07,0.14,28),new THREE.MeshStandardMaterial({color:0x3d3820,roughness:0.85}));
+    seam.position.set(xs-E,yc,0);seam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1));
+    group.add(seam);
+  }
+  fit();
+}
+
+function fit(){
+  var asp=(wrap.clientWidth||680)/H,tw=(curN+1)*PITCH+2.4;
+  camera.position.z=Math.min(70,Math.max(14,(tw/2+1)/(0.2867*asp)));
+}
+
+// ---- управление ----
+var tx=0.38,ty=-0.32,drag=false,lx=0,ly=0;group.rotation.set(tx,ty,0);
+var el=renderer.domElement;
+el.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;el.setPointerCapture(e.pointerId);wrap.style.cursor='grabbing'});
+el.addEventListener('pointerup',function(){drag=false;wrap.style.cursor='grab'});
+el.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  ty+=(e.clientX-lx)*0.01;tx+=(e.clientY-ly)*0.01;tx=Math.max(-1.45,Math.min(1.45,tx));lx=e.clientX;ly=e.clientY;
+});
+el.addEventListener('wheel',function(e){e.preventDefault();camera.position.z=Math.max(9,Math.min(70,camera.position.z+e.deltaY*0.02))},{passive:false});
+window.addEventListener('resize',function(){
+  var nw=wrap.clientWidth||680;camera.aspect=nw/H;camera.updateProjectionMatrix();renderer.setSize(nw,H);fit();
+});
+['pegs','rows','mode','hand','cA','cB','alt','multi','peg'].forEach(function(id){
+  $(id).addEventListener('input',function(){
+    $('pegsV').textContent=$('pegs').value;$('rowsV').textContent=$('rows').value;build();
+  });
+});
+build();
+(function loop(){
+  group.rotation.y+=(ty-group.rotation.y)*0.15;group.rotation.x+=(tx-group.rotation.x)*0.15;
+  renderer.render(scene,camera);requestAnimationFrame(loop);
+})();
+})();
+</script>
+</body></html>

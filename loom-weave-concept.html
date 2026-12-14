@@ -1,0 +1,379 @@
+<!doctype html>
+<html data-saved="" lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+:root{
+  --surface-1: #ffffff;
+  --text-primary: #1a1a1a;
+  --text-secondary: #666666;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  padding: 16px;
+}
+#vis-container{
+  width: 100%;
+  position: relative;
+  overflow: visible;
+}
+#wrap{
+  width: 100%;
+  height: 480px;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 12px;
+}
+.hint{
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+</style></head><body>
+<div id="vis-container">
+  <div id="wrap"></div>
+  <div class="hint">Вращение: зажмите левую кнопку мыши • Масштаб: колёсико мыши</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  var wrap = document.getElementById('wrap');
+  var W = wrap.clientWidth || 680, H = 480;
+  var renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  wrap.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 100);
+  camera.position.set(0, 0.8, 22.0);
+  camera.lookAt(0, 0, 0);
+
+  // Освещение и карта окружения для реалистичного блеска металлического прутка
+  var ec = document.createElement('canvas');
+  ec.width = 512; ec.height = 256;
+  var ex = ec.getContext('2d');
+  var g = ex.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.45, '#aab4be');
+  g.addColorStop(0.55, '#6d757d');
+  g.addColorStop(1, '#2b2f34');
+  ex.fillStyle = g;
+  ex.fillRect(0, 0, 512, 256);
+  ex.fillStyle = '#ffffff';
+  ex.fillRect(60, 50, 80, 40);
+  ex.fillRect(300, 40, 120, 30);
+  ex.fillStyle = '#1d2024';
+  ex.fillRect(200, 110, 50, 60);
+
+  var et = new THREE.CanvasTexture(ec);
+  et.mapping = THREE.EquirectangularReflectionMapping;
+  et.encoding = THREE.sRGBEncoding;
+  var pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(et).texture;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x55504a, 0.55));
+  var key = new THREE.DirectionalLight(0xffffff, 1.4);
+  key.position.set(5, 8, 8);
+  scene.add(key);
+  var rim = new THREE.DirectionalLight(0xbcd0ff, 0.55);
+  rim.position.set(-6, 2, -5);
+  scene.add(rim);
+
+  function wood(base, dark, light, seed){
+    var c = document.createElement('canvas');
+    c.width = 256; c.height = 1024;
+    var x = c.getContext('2d');
+    x.fillStyle = base;
+    x.fillRect(0, 0, 256, 1024);
+    var s = seed;
+    function r(){ s = (s * 9301 + 49297) % 233280; return s / 233280; }
+    for(var i = 0; i < 260; i++){
+      var px = r() * 256, w = 0.6 + r() * 2.6, amp = 1 + r() * 4, f = 0.004 + r() * 0.01, ph = r() * 6;
+      x.strokeStyle = (r() < 0.5 ? dark : light);
+      x.globalAlpha = 0.12 + r() * 0.28;
+      x.lineWidth = w;
+      x.beginPath();
+      for(var y = 0; y <= 1024; y += 16){
+        var xx = px + Math.sin(y * f + ph) * amp;
+        if(y === 0) x.moveTo(xx, y); else x.lineTo(xx, y);
+      }
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    var t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function lathe(R, L, b){
+    var p = [], n = 6, i, a;
+    p.push(new THREE.Vector2(0, -L / 2));
+    for(i = 0; i <= n; i++){
+      a = i / n * Math.PI / 2;
+      p.push(new THREE.Vector2(R - b + Math.sin(a) * b, -L / 2 + b - Math.cos(a) * b));
+    }
+    for(i = 0; i <= n; i++){
+      a = i / n * Math.PI / 2;
+      p.push(new THREE.Vector2(R - b + Math.cos(a) * b, L / 2 - b + Math.sin(a) * b));
+    }
+    p.push(new THREE.Vector2(0, L / 2));
+    return new THREE.LatheGeometry(p, 64);
+  }
+
+  function ropeTex(base, groove, hi){
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var x = c.getContext('2d');
+    x.fillStyle = base;
+    x.fillRect(0, 0, 128, 128);
+    var s = 128 / 3, k;
+    x.lineCap = 'butt';
+    for(k = -5; k <= 7; k++){
+      x.strokeStyle = hi;
+      x.globalAlpha = 0.55;
+      x.lineWidth = 12;
+      x.beginPath();
+      x.moveTo(-128, k * s + s * 0.5 - s);
+      x.lineTo(256, k * s + s * 0.5 + 2 * s);
+      x.stroke();
+
+      x.strokeStyle = groove;
+      x.globalAlpha = 0.95;
+      x.lineWidth = 8;
+      x.beginPath();
+      x.moveTo(-128, k * s - s);
+      x.lineTo(256, k * s + 2 * s);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    var t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  var group = new THREE.Group();
+  scene.add(group);
+
+  // Четыре черенка (R = 0.5, L = 6.0) с шагом 2.5 по оси X и металлический пруток справа
+  // 4-й брус (графитово-сизый): x = -6.25 (границы x: [-6.75, -5.75], z: [-0.50, +0.50])
+  // Красный черенок: x = -3.75 (границы x: [-4.25, -3.25], z: [-0.50, +0.50])
+  // Коричневый черенок: x = -1.25 (границы x: [-1.75, -0.75], z: [-0.50, +0.50])
+  // Светлый черенок: x = 1.25 (границы x: [0.75, 1.75], z: [-0.50, +0.50])
+  var R = 0.5, L = 6.0;
+
+  var slate = new THREE.Mesh(
+    lathe(R, L, 0.07),
+    new THREE.MeshStandardMaterial({map: wood('#46545e', '#283238', '#6b7d8a', 29), roughness: 0.55, metalness: 0})
+  );
+  slate.position.x = -6.25;
+  group.add(slate);
+
+  var reddish = new THREE.Mesh(
+    lathe(R, L, 0.07),
+    new THREE.MeshStandardMaterial({map: wood('#7a2f22', '#47170f', '#a64b3a', 19), roughness: 0.55, metalness: 0})
+  );
+  reddish.position.x = -3.75;
+  group.add(reddish);
+
+  var dark = new THREE.Mesh(
+    lathe(R, L, 0.07),
+    new THREE.MeshStandardMaterial({map: wood('#4a2c17', '#2a170a', '#6e4527', 3), roughness: 0.55, metalness: 0})
+  );
+  dark.position.x = -1.25;
+  group.add(dark);
+
+  var light = new THREE.Mesh(
+    lathe(R, L, 0.07),
+    new THREE.MeshStandardMaterial({map: wood('#e3bd82', '#b98f55', '#f3dcaf', 11), roughness: 0.55, metalness: 0})
+  );
+  light.position.x = 1.25;
+  group.add(light);
+
+  var rod = new THREE.Mesh(
+    lathe(0.17, 6.6, 0.04),
+    new THREE.MeshStandardMaterial({color: 0xc4ccd4, metalness: 1, roughness: 0.28, envMapIntensity: 1.2})
+  );
+  rod.position.set(2.05, 0.35, -0.33);
+  group.add(rod);
+
+  var V = function(x, y, z){ return new THREE.Vector3(x, y, z); };
+  var rr = 0.145;
+
+  // Шов сращивания двух канатов сзади справа от металлического прутка (z = -0.68)
+  var splicePt = V(2.58, -0.35, -0.68);
+
+  // ЗЕЛЁНЫЙ КАНАТ:
+  // Проходит через светлый и коричневый бруски, между коричневым и красным делает сгиб вглубь (-Z),
+  // ныряет под красный брусок снизу, выныривает левее красного бруска на зрителя (+Z) и идёт влево
+  // ПОВЕРХ 4-го бруска (x = -6.25, z = +0.84, y ≈ -0.02..+0.02), проходя под сгибом светлого шнура (y ≈ +0.05, z ≈ +0.82).
+  var greenPts = [
+    splicePt.clone(),
+    V(2.15, -0.35, -0.68),
+    V(1.65, -0.35, -0.69),
+    V(1.15, -0.35, -0.69),
+    V(0.68, -0.35, -0.68),
+    V(0.38, -0.30, -0.45),
+    V(0.34, -0.18, -0.02),
+    V(0.32, -0.02,  0.46),
+    V(0.24,  0.14,  0.84),
+    V(-0.15, 0.26,  1.02),
+    V(-0.72, 0.34,  1.06),
+    V(-1.25, 0.35,  1.06),
+    V(-1.85, 0.32,  1.00),
+    V(-2.42, 0.18,  0.76),
+    V(-2.68, -0.08, 0.30),
+    V(-2.74, -0.34, -0.22),
+    V(-2.85, -0.48, -0.60),
+    V(-3.25, -0.52, -0.69),
+    V(-3.75, -0.52, -0.70),
+    V(-4.32, -0.50, -0.66),
+    V(-4.68, -0.44, -0.38),
+    V(-4.74, -0.34,  0.04),
+    V(-4.68, -0.20,  0.46),
+    V(-4.52, -0.08,  0.74),
+    V(-4.38, -0.04,  0.80),
+    V(-5.00, -0.04,  0.80),
+    V(-5.60, -0.02,  0.83),
+    V(-6.25,  0.00,  0.84), // идёт поверху 4-го бруска (зазор по Z: 0.84 - 0.50 - 0.145 = 0.195)
+    V(-6.85,  0.01,  0.84)
+  ];
+
+  // СВЕТЛЫЙ (БЕЖЕВЫЙ) КАНАТ:
+  // Доводится влево над красным бруском до точки между красным (-4.25) и 4-м брусом (-5.75) (x ≈ -5.16, y ≈ 0.05, z ≈ 0.82),
+  // там через зелёный шнур сгибается вглубь (-Z) и ныряет вниз/сзади под 4-й брус (x = -6.25, y = -0.52, z = -0.70).
+  var beigePts = [
+    splicePt.clone(),
+    V(2.74,  0.02, -0.64),
+    V(2.78,  0.38, -0.32),
+    V(2.68,  0.62,  0.18),
+    V(2.42,  0.72,  0.68),
+    V(1.95,  0.74,  0.96),
+    V(1.25,  0.72,  1.00),
+    V(0.55,  0.65,  0.94),
+    V(0.02,  0.48,  0.72),
+    V(-0.22, 0.15,  0.32),
+    V(-0.26, -0.22, -0.18),
+    V(-0.32, -0.45, -0.58),
+    V(-0.75, -0.52, -0.69),
+    V(-1.25, -0.52, -0.70),
+    V(-1.82, -0.51, -0.68),
+    V(-2.06, -0.44, -0.38),
+    V(-2.12, -0.30,  0.04),
+    V(-2.14, -0.16,  0.46),
+    V(-2.16, -0.06,  0.76),
+    V(-2.45, -0.02,  0.82),
+    V(-2.85,  0.08,  0.92),
+    V(-3.30,  0.20,  0.98),
+    V(-3.75,  0.25,  1.00),
+    V(-4.35,  0.21,  0.94),
+    V(-4.85,  0.12,  0.86),
+    V(-5.16,  0.05,  0.82), // сгиб поверх зелёного шнура
+    V(-5.26, -0.18,  0.42), // вглубь (-Z) и вниз
+    V(-5.34, -0.40, -0.12),
+    V(-5.58, -0.51, -0.56),
+    V(-6.25, -0.52, -0.70)  // ныряет вниз/сзади под 4-й брус
+  ];
+
+  function buildRope(pts, base, groove, hi){
+    var cv = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.35);
+    var len = cv.getLength();
+    var tex = ropeTex(base, groove, hi);
+    tex.repeat.set(Math.max(1, len / 0.55), 1);
+    var mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      bumpMap: tex,
+      bumpScale: 0.75,
+      roughness: 0.9,
+      metalness: 0
+    });
+    var mesh = new THREE.Mesh(new THREE.TubeGeometry(cv, Math.ceil(len * 65), rr, 24, false), mat);
+    group.add(mesh);
+
+    var endCap = new THREE.Mesh(
+      new THREE.SphereGeometry(rr, 20, 14),
+      new THREE.MeshStandardMaterial({color: base, roughness: 0.92})
+    );
+    endCap.position.copy(pts[pts.length - 1]);
+    group.add(endCap);
+
+    return {mesh: mesh, curve: cv};
+  }
+
+  var bRope = buildRope(beigePts, '#ebdebe', '#967d55', '#f6edd5');
+  var gRope = buildRope(greenPts, '#647630', '#232d0f', '#86993f');
+
+  // Шов сращивания двух канатов
+  var seam = new THREE.Mesh(
+    new THREE.CylinderGeometry(rr * 1.07, rr * 1.07, 0.14, 28),
+    new THREE.MeshStandardMaterial({color: 0x3d3820, roughness: 0.85})
+  );
+  seam.position.copy(splicePt);
+  var tan = bRope.curve.getTangent(0).sub(gRope.curve.getTangent(0)).normalize();
+  seam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+  group.add(seam);
+
+  // Центрируем композицию из четырёх брусков в кадре
+  group.position.set(2.15, 0.05, 0);
+  group.rotation.set(0.38, -0.32, 0);
+
+  var tx = group.rotation.x, ty = group.rotation.y, drag = false, lx = 0, ly = 0;
+  var el = renderer.domElement;
+
+  el.addEventListener('pointerdown', function(e){
+    drag = true;
+    lx = e.clientX;
+    ly = e.clientY;
+    el.setPointerCapture(e.pointerId);
+    wrap.style.cursor = 'grabbing';
+  });
+  el.addEventListener('pointerup', function(){
+    drag = false;
+    wrap.style.cursor = 'grab';
+  });
+  el.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    ty += (e.clientX - lx) * 0.01;
+    tx += (e.clientY - ly) * 0.01;
+    tx = Math.max(-1.45, Math.min(1.45, tx));
+    lx = e.clientX;
+    ly = e.clientY;
+  });
+  el.addEventListener('wheel', function(e){
+    e.preventDefault();
+    camera.position.z = Math.max(9, Math.min(32, camera.position.z + e.deltaY * 0.01));
+  }, {passive: false});
+
+  window.addEventListener('resize', function(){
+    var nw = wrap.clientWidth || 680;
+    camera.aspect = nw / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, H);
+  });
+
+  function loop(){
+    group.rotation.y += (ty - group.rotation.y) * 0.15;
+    group.rotation.x += (tx - group.rotation.x) * 0.15;
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+</body></html>

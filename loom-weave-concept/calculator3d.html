@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Три ряда по шнурам: ваш механизм</title>
+<meta name="claude:search" content="Объёмная модель механизма заворачивания: каретка с двумя катушками едет вдоль ряда вертикальных нитей-стоек, две ленты на скользящих ушках штоков охватывают каждую нить и меняют стороны. Стальные спицы по краям ряда и поворотная вилка разворота. Пошаговый ход, красная и фиолетовая лента по отдельности, вид сверху и крупно.">
+<style>
+:root{--bg:#e9eff0;--fg:#142e40;--card:#ffffffee;--ac:#006c67;--bd:#bdd4d2;--bt:#eef5f5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10181d;--fg:#dbe8ec;--card:#1a262cee;--ac:#2bb3a8;--bd:#34484f;--bt:#223239}}
+:root[data-theme=dark]{--bg:#10181d;--fg:#dbe8ec;--card:#1a262cee;--ac:#2bb3a8;--bd:#34484f;--bt:#223239}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 'Segoe UI',system-ui,sans-serif;overflow:hidden;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.p{position:absolute;background:var(--card);border-radius:14px;padding:9px 13px;left:10px;right:10px}
+#top{top:calc(10px + env(safe-area-inset-top,0px));max-width:560px}
+#top small{font-size:12px;letter-spacing:.5px;color:var(--ac);font-weight:700}#ph{display:block;font-size:17px;font-weight:700}#th{margin:2px 0 0;font-size:13px;opacity:.85}
+#bot{bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:7px}
+.r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button,select{background:var(--bt);color:var(--fg);border:1px solid var(--bd);padding:6px 10px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+button.on,#play{background:var(--ac);color:#fff;border-color:var(--ac)}
+input[type=range]{width:100%;accent-color:var(--ac)}label{display:flex;gap:5px;align-items:center;font-size:14px}
+.lb{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--ac);border-radius:8px;padding:1px 6px;font-size:11.5px;font-weight:600;white-space:nowrap;transform:translate(-50%,-50%);display:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="p" id="top"><small id="cnt"></small><span id="ph"></span><p id="th"></p></div>
+<div class="p" id="bot">
+<input id="time" type="range" min="0" max="1740" value="0" aria-label="Положение каретки">
+<div class="r"><button id="play">Пуск</button><button id="back">−1</button><button id="next">+1</button>
+<select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<button id="start">Начало</button><button id="turn">Разворот у спицы</button><button id="pass">Обход шнура</button><button id="swap">Обмен ушек</button><button id="end">Втулки у торцов</button><button id="result">Все 3 ряда</button></div>
+<div class="r"><button id="all" class="on">Обе ленты</button><button id="red">Красная</button><button id="pur">Фиолетовая</button>
+<button id="vGen">Общий</button><button id="vNear">Крупно</button><button id="vTop">Сверху</button><button id="zi">＋</button><button id="zo">−</button>
+<label><input type="checkbox" id="hide">Скрыть раму и штоки</label><label><input type="checkbox" id="kd" checked>Подписи</label></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const pi=Math.PI, sin=Math.sin,cos=Math.cos, hypot=Math.hypot, sqrt=Math.sqrt, turn=pi*2;
+const sub=(a,b)=>a.map((v,i)=>v-b[i]), add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,n)=>a.map(v=>v*n);
+const norm=a=>hypot(...a), unit=a=>mul(a,1/(norm(a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const clamp=x=>Math.min(1,Math.max(0,x)), smooth=x=>(1-cos(pi*clamp(x)))*.5;
+const scarlet=0xe52547,purple=0x8e40c9,chrome=0xc6d4df,dark=0x284456,steel=0x7295a7,teal=0x13807f,gold=0xf7b539,brass=0xf9ce68,cord=0xe6cc9a,base=0xe1e9ea;
+const P=92,gap=20,pegR=6,R=7.6,N=6,stroke=136,XR=29.5;
+const Vx=[1,0,0],Vy=[0,1,0],Vz=[0,0,1];
+function state(t){
+ let i=Math.min(NS-1,Math.floor(t)),p=t-i,progress=smooth(p/.435),C=P*(.5+i+progress)+(i===NS-1?40*progress:0);
+ let dist=40*smooth((p-.46)/.185)+96*smooth((p-.645)/.315),k=i%2?-1:1;
+ return {C,i,p,dist,k,prog:progress,phase:p<.435?0:p<.46?1:p<.645?2:dist<60?3:dist<=76?4:p<.96?5:6}
+}
+// Плотный оборот вокруг спицы: лента идёт по своей стороне мимо шнура и спицы, обнимает спицу с дальней стороны и возвращается по другой стороне.
+// Две ленты лежат друг над другом по высоте, как виток. ox — x спицы, dir — наружу (+1 вправо, −1 влево), sg — сторона подхода,
+// rise=1 — конец ряда (уходит на следующий ярус), 0 — начало ряда (идёт от якоря)
+function ringPts(ox,dir,sg,laid,rr,rise){
+ const rw=6.9,o=[],q=(d,y,z)=>[ox+dir*d,y,z];
+ o.push(q(-14,sg*rr,laid),q(-4,sg*rw,laid));
+ for(let m=0;m<=14;m++){const t=pi/2-pi*m/14;o.push(q(rw*cos(t),sg*rw*sin(t),laid))}
+ if(rise){for(let m=0;m<=8;m++){const u=m/8,k=smooth(u);o.push(q(-4-12*u,-sg*(rw+(rr-rw)*k),laid+DZ*k))}return o}
+ o.push(q(-4,-sg*rw,laid),q(-14,-sg*rr,laid),q(-58,-sg*rr,laid));return o.reverse()
+}
+function strand(s,side,hp,cont){
+ let {C,dist,k}=s,sgn=k*side;
+ let x=C+side*12,y=sgn*(gap-Math.min(dist,40)),z=side>0?14:31;
+ let laid=side>0?3.5:9.5, v=2*R/P,u=sqrt(1-v*v);
+ let touched=0;
+ for(let j=1;j<N;j++){
+  const sign=j%2?side:-side;
+  if(x-j*P>=(sign*y*u-R)/v && x>j*P) touched=j;
+ }
+ const cxE=(N-1)*P+XR,lane=!hp&&touched===N-1&&x>cxE+14;let rr=7.6,s0=-side,points=cont?[[-XR+16,s0*rr,laid],[-XR+27,s0*rr,laid]]:ringPts(-XR,-1,s0,laid,rr,0);
+ for(let j=0;j<=touched;j++){
+   let bx=j*P,sign=j%2?side:-side;
+   let A=Math.acos(-v),B=Math.acos(v);
+   if(j===touched&&!lane){
+    let dx=x-bx,dy=y*sign,D=dx*dx+dy*dy;
+    if(D<R*R-1e-5)throw new Error('eye hits post');
+    let t=sqrt(Math.max(0,D-R*R));
+    B=Math.atan2(R*dy+t*dx,R*dx-t*dy);if(B<-.6)B+=turn;
+    B=Math.min(A,B)
+   }
+   let zpost=laid;
+   if(j===touched&&j>0&&!lane){
+     let last=Math.sqrt((x-bx)**2+y*y-R*R), distanceBetween=P*u;
+     zpost+=(z-laid)*distanceBetween/(last+distanceBetween)*(1-smooth((A-B)/.45));
+   }
+   for(let m=0;m<=9;m++){
+    let a=A+(B-A)*m/9;
+    points.push([bx+R*cos(a),sign*R*sin(a),zpost]);
+   }
+ }
+ if(hp){const sg=touched%2?side:-side,cx=(N-1)*P+XR;points.push(...ringPts(cx,1,sg,laid,rr,1))}else{if(lane){const sg=touched%2?side:-side;points.push([cxE-4,sg*rr,laid],[cxE+8,sg*rr,laid])}points.push([x,y,z])}let eyeIndex=points.length-1;
+ // feed from a co-moving roller, with its tangent continuously aligned to the eye
+ let H=120,Y=side*10,rad=6,tilt=Math.atan2(Y-y,H-z),dy=sin(tilt),dz=cos(tilt);
+ for(let m=0;m<=12;m++){
+   let a=m*pi/24;
+   points.push([x+side*rad*(1-cos(a)),Y+dy*rad*sin(a),H+dz*rad*sin(a)]);
+ }
+ let end=[C+side*74,Y+dy*rad,126];
+ points.push(end);
+ let length=0,distances=[0];for(let j=1;j<points.length;j++){length+=norm(sub(points[j],points[j-1]));distances.push(length)}
+ return {points,distances,length,eyeIndex,x,y,z,sgn,color:side>0?scarlet:purple,side,laid,touched,tilt};
+}
+
+// ======== объёмная сцена (THREE) поверх вашей математики state()/strand() ========
+const T=THREE,$=id=>document.getElementById(id),V3=a=>new T.Vector3(a[0],a[1],a[2]);
+const cv=$('c'),RD=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});RD.setPixelRatio(Math.min(devicePixelRatio,2));
+const SC=new T.Scene(),cam=new T.PerspectiveCamera(40,1,2,5000);cam.up.set(0,0,1);
+SC.add(new T.AmbientLight(0xffffff,.78));const dl=new T.DirectionalLight(0xffffff,.8);dl.position.set(-200,-300,500);SC.add(dl);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function put(g,c,x,y,z,p){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
+function kc(r,h,c,ax,x,y,z,p,seg){const g=new T.CylinderGeometry(r,r,h,seg||20);if(ax=='z')g.rotateX(pi/2);if(ax=='x')g.rotateZ(pi/2);return put(g,c,x,y,z,p)}
+function kb(w,l,h,c,x,y,z,p){return put(new T.BoxGeometry(w,l,h),c,x,y,z,p)}
+// плоская лента: ширина по высоте (стоит на ребре, как лента вокруг шнура), толщина 2; ряды отличаются оттенком
+const rowCol=(c,r)=>new T.Color(c).lerp(new T.Color(0xffffff),[0,.3,.55][r]||0);
+function RB(cv,n){const W=5.6,H=2,pos=[],idx=[];let prev=new T.Vector3(1,0,0);
+ for(let i=0;i<=n;i++){const u=i/n,c=cv.getPoint(u),t=cv.getTangent(u).normalize(),k=Math.min(1,Math.max(0,(Math.abs(t.z)-.5)/.3)),ref=new T.Vector3(k,0,1-k);
+  let w=ref.addScaledVector(t,-ref.dot(t));if(w.lengthSq()<1e-4)w=prev.clone();w.normalize();prev=w;
+  const q=new T.Vector3().crossVectors(t,w).normalize(),cs=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>c.clone().addScaledVector(w,a*W/2).addScaledVector(q,b*H/2));
+  for(let f=0;f<4;f++)pos.push(...cs[f].toArray(),...cs[(f+1)%4].toArray())}
+ for(let i=0;i<n;i++)for(let f=0;f<4;f++){const a=i*8+f*2,c=(i+1)*8+f*2;idx.push(a,c,a+1,a+1,c,c+1)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+const FR=new T.Group(),ROD=new T.Group();SC.add(FR);
+const FK=[];
+function rodEnd(b,j){const o=j?1:-1;
+ kc(5.6,100,chrome,'z',b,0,44,SC,28);put(new T.SphereGeometry(6.6,18,12),steel,b,0,95,SC);
+ for(let z=16;z<92;z+=25)kc(6.1,1.2,dark,'z',b,0,z,SC,28);
+ kb(30,34,3,dark,b,0,-.5,SC);[-1,1].forEach(u=>kc(1.6,2.4,chrome,'z',b+o*10,u*14,1.7,SC,10));
+ kb(24,3.4,3.4,steel,b+o*12,0,90,SC);kb(3.4,3.4,14,steel,b+o*23,0,84,SC);
+ const g=new T.Group();g.position.set(b,0,0);SC.add(g);FK.push(g);
+ const gl=new T.Group(),gu=new T.Group();g.add(gl,gu);
+ kc(6,2,gold,'z',0,0,.3,gl,24);kb(15,3.2,1.8,steel,7,0,.3,gl);kb(8,3.2,1.8,steel,-4,0,.3,gl);kc(2,6.4,gold,'z',13.5,0,3.5,gl,12);
+ kc(6,2,gold,'z',0,0,12.6,gu,24);kb(18,3.2,1.8,steel,8.5,0,12.6,gu);kb(8,3.2,1.8,steel,-4,0,12.6,gu);kc(2,6.4,gold,'z',16.5,0,9.5,gu,12)}
+// станина, рельсы, шнуры
+kb(760,47,10,base,240,0,-6,SC);kb(760,45,4,dark,240,0,-11,SC);
+[-1,1].forEach(d=>{kb(760,1.2,.26,steel,240,d*19,-.9,SC);kb(776,11,9,chrome,240,d*67,-9,FR);kb(776,4,1,dark,240,d*67,-4.2,FR)});
+for(let j=0;j<N;j++){const b=P*j;kb(13,143,6,steel,b,0,-16,FR);kc(10,1,steel,'z',b,0,-.65,SC);
+ {kc(pegR,76,0xd1ad77,'z',b,0,38,SC);kc(5.9,.8,0x936a3e,'z',b,0,76,SC);kc(4.7,.6,0xffe6b7,'z',b,0,76.5,SC);
+ for(let u=0;u<3;u++)kc(1.5,1,0xc69558,'z',b+2*cos(u*turn/3),2*sin(u*turn/3),77,SC,8)}}rodEnd(-XR,0);rodEnd((N-1)*P+XR,1);
+kb(7,17,15,dark,-46,0,6,SC);[-1,1].forEach(h=>kc(1.8,1,chrome,'z',-46,h*5,14,SC,10));
+// каретка
+const TURN=40,NS=5,NR=3,SEG=NS*108+TURN,DZ=14,END=NR*SEG,LX=(N-1)*P;
+const HM=new T.Group(),LF=new T.Group(),CG=new T.Group(),CF=new T.Group(),CP=new T.Group();SC.add(HM);HM.add(CP,LF);LF.add(CG);CG.add(CF);
+[-1,1].forEach(s=>{kb(171,15,7,teal,0,s*67,-.5,CP);kb(92,9,3,steel,0,s*67,3,CP);
+ kb(6,7,154,steel,74*s,-67,76,CF);kb(10,11,16,dark,74*s,-67,12,CF);kb(13,12,15,dark,74*s,-67,153,CF)});
+kb(148,6,6,steel,0,-67,153,CF);
+// две стороны: шток, ушко, катушка, ролик
+const SD={},st0=state(0);
+[-1,1].forEach(side=>{
+ const it=strand(st0,side),z=it.z,rx=side*12+9,G=new T.Group(),RG=new T.Group(),EG=new T.Group(),pins=[];CG.add(G);
+ // шток с втулками
+ G.add(RG);kc(2.65,114,steel,'y',rx,57,z,RG,14);for(let b=5;b<112;b+=14)kc(2.72,1,dark,'y',rx,b,z,RG,10);
+ // направляющие блоки и ролики
+ const GU=new T.Group();G.add(GU);
+ [-1,1].forEach(u=>{const gy=u*34;
+  kb(12,15,4.2,dark,rx,gy,z-4.9,GU);kb(12,15,4.2,0x93abbc,rx,gy,z+4.9,GU);kb(2.7,15,10,steel,rx+4.75,gy,z,GU);kb(2.7,15,10,steel,rx-4.75,gy,z,GU);
+  kb(11,7,2,dark,rx,u*38,z-8,GU);kb(6,6,z-8,steel,rx,u*38,(z-9.5)*.5,GU);kb(17,38,2.2,steel,rx,u*50,-.45,GU);
+  [-1,1].forEach(v=>{const xx=rx+v*7.6,yy=u*49;kc(1.5,z-5,steel,'z',xx,yy,(z-5)*.5,GU,10);kc(5,10,dark,'z',xx,yy,z,GU);
+   kc(4.2,1,steel,'z',xx,yy,z+5.25,GU);kc(1.4,1,chrome,'z',xx,yy,z+6,GU,10);
+   pins.push({m:kc(.95,1,gold,'z',xx,yy,z+6.1,GU,10),xx,yy,v,z})})});
+ ROD.add(GU);
+ // ушко
+ G.add(EG);kc(4.7,13,gold,'y',rx,0,z,EG,16);kb(7,5,3.8,brass,rx-4,0,z,EG);
+ const tg=put(new T.TorusGeometry(4.75,1.28,8,28),gold,rx-9,0,z,EG);tg.quaternion.setFromUnitVectors(V3([0,0,1]),V3([-1,0,-1]).normalize());
+ // катушка
+ const mx=side*74,my=10*side,col=it.color,lite=side>0?0xfd7893:0xcd93f2,SP=new T.Group();G.add(SP);
+ kc(2.9,my+74,steel,'y',mx,(my-66)*.5,153,SP);kc(27,19,col,'y',mx,my,153,SP,40);
+ [-1,1].forEach(o=>{kc(30,1.9,chrome,'y',mx,my+o*10,153,SP,40);kc(26.8,1,col,'y',mx,my+o*11.3,153,SP,40);
+  for(let r=9;r<26;r+=5){const tr=put(new T.TorusGeometry(r,.42,6,40),lite,mx,my+o*11.95,153,SP);tr.rotation.x=pi/2}
+  kc(8,2,dark,'y',mx,my+o*12.6,153,SP);kc(4,1.5,steel,'y',mx,my+o*14,153,SP)});
+ const dot=kc(2.3,.8,0xfff1de,'y',mx,my+12.1,153,SP,12),dot2=kc(2.3,.8,0xfff1de,'y',mx,my-12.1,153,SP,12);
+ // направляющий ролик над ушком
+ const RR=new T.Group();RR.position.set(side*18,my,120);G.add(RR);kc(3.45,12,dark,'y',0,0,0,RR);[-1,1].forEach(m=>kc(5.4,1.1,chrome,'y',0,m*4.95,0,RR));
+ kb(2.8,my+67,2.8,steel,side*18,(my-67)*.5,120,ROD);kb(3,3,34,steel,side*18,-67,136,ROD);
+ ROD.children.slice(-2).forEach(m=>{m.position.x+=0});
+ const tube=new T.Mesh(new T.BufferGeometry(),new T.MeshLambertMaterial({color:col,side:T.DoubleSide}));HM.add(tube);
+ SD[side]={G,RG,EG,RR,pins,dot,dot2,mx,my,tube,SP,rx,z};
+});
+CG.add(ROD);
+const FZ=[];
+for(let r=0;r<NR-1;r++){const g=new T.Group();g.position.set(r%2?LX:0,0,r*DZ);g.scale.x=r%2?-1:1;SC.add(g);
+ const se=state(NS-.0001);
+ [-1,1].forEach(sd=>{const it=strand(se,sd,1,r>0),pp=[];it.points.slice(0,it.eyeIndex+1).forEach(p=>{const q=V3(p);if(!pp.length||q.distanceTo(pp[pp.length-1])>.4)pp.push(q)});
+  g.add(new T.Mesh(RB(new T.CatmullRomCurve3(pp,false,'centripetal'),Math.min(500,pp.length*3)),new T.MeshLambertMaterial({color:rowCol(it.color,r),side:T.DoubleSide})))});
+ FZ.push(g)}
+// подписи
+const LB=[];function tag(fn,txt){const e=document.createElement('div');e.className='lb';e.textContent=txt;document.body.appendChild(e);LB.push({e,fn})}
+let C=0,row=0,turnOn=false;
+tag(()=>V3([P*3,0,88]),'шнур (нить-направляющая)');tag(()=>V3([-XR,0,106]),'спица (край)');tag(()=>V3([LX+XR,0,106]),'спица (край)');tag(()=>turnOn?V3([row%2?LX+XR:-XR,0,22+row*DZ]):null,'вилка разворота');
+for(let r=0;r<NR;r++)tag(()=>row>=r?V3([-52,0,6.5+r*DZ]):null,'ряд '+(r+1));
+function lab(){const on=$('kd').checked,w=innerWidth,h=innerHeight;LB.forEach((l,i)=>{const v=l.fn();if(!v){l.e.style.display='none';return}v.project(cam);
+ if(!on||v.z>1){l.e.style.display='none';return}
+ l.e.style.display='block';l.e.style.left=(v.x*.5+.5)*w+'px';l.e.style.top=(.5-v.y*.5)*h+'px'})}
+// ход
+let idx=0,mode=0,playing=false,prev=0,acc=0;
+const titles=['Каретка обходит следующий шнур','Остановка между шнурами','Ушки меняют стороны','Втулки упёрлись в торцы','Обе пары роликов держат штоки','Ролики втягивают штоки','Проход для шнура открыт'];
+function upd(){
+ row=Math.min(NR-1,Math.floor(idx/SEG));const k=idx-row*SEG,t=Math.max(0,k-TURN)/108,s=state(t),mir=row%2,dz=row*DZ-(row>0?DZ*(1-smooth(k/40)):0);
+ C=s.C;CG.position.x=CP.position.x=C;LF.position.z=dz;HM.scale.x=mir?-1:1;HM.position.x=mir?LX:0;FZ.forEach((g,r)=>g.visible=r<row);turnOn=k<TURN&&idx<END;FK.forEach((f,e)=>{f.position.z=dz;const a=e===mir?pi*smooth(k/TURN):0;f.children[0].rotation.z=a;f.children[1].rotation.z=-a});
+ [-1,1].forEach(side=>{const it=strand(s,side,0,row>0),o=SD[side],vis=mode==0||mode==side;
+  o.G.visible=o.tube.visible=vis;o.RG.visible=!$('hide').checked;
+  const lo=it.sgn>0?11-s.dist:-125+s.dist;o.RG.position.y=lo;o.EG.position.y=it.y;
+  o.pins.forEach(p=>{const th=lo*p.v/5;p.m.position.set(p.xx+2.75*cos(th),p.yy+2.75*sin(th),p.z+6.1)});
+  o.RR.rotation.x=-it.tilt;
+  const ang=-side*it.length/27;[[o.dot,12.1],[o.dot2,-12.1]].forEach(([d,y])=>d.position.set(o.mx+20*cos(ang),o.my+y,153+20*sin(ang)));
+  const pts=[];it.points.forEach(p=>{const q=V3([p[0],p[1],p[2]+dz]);if(!pts.length||q.distanceTo(pts[pts.length-1])>.4)pts.push(q)});
+  o.tube.geometry.dispose();o.tube.geometry=RB(new T.CatmullRomCurve3(pts,false,'centripetal'),Math.min(500,pts.length*3));o.tube.material.color.copy(rowCol(it.color,row))});
+ const h=$('hide').checked;FR.visible=!h;CF.visible=!h;CP.visible=!h;ROD.visible=!h;
+ $('ph').textContent=idx===END?'Три ряда уложены':idx===0?'От катушек до переплетения':k<TURN?'Спица: вилка оборачивает ленты, каретка молчит':titles[s.phase];
+ $('cnt').textContent='РЯД '+(row+1)+' / '+NR+' · ШАГ '+(s.i+1)+' / '+NS;$('time').value=idx;
+ $('th').textContent=idx===END?'Верхний ряд ушёл на второй, потом на третий':k<TURN?'Включён толкатель у спицы (вилка 180°), ход каретки выключен':s.phase===0?(mir?'Ход вдоль ряда справа налево':'Ход вдоль ряда слева направо'):s.i%2?'1.2 → 2.2   ·   2.1 → 1.1':'2.2 → 1.2   ·   1.1 → 2.1';
+}
+// камера
+let az=.404,el=.4,wid=640,tz=60,follow=true,tgt=V3([0,0,85]);
+function dist(){return wid/2/(Math.tan(20*pi/180)*Math.min(innerWidth/innerHeight,1.7))}
+function view(){const q=follow?V3([HM.position.x+HM.scale.x*(C-5),0,tz+LF.position.z*.6]):tgt,d=dist();
+ cam.position.set(q.x+d*cos(el)*sin(az),q.y-d*cos(el)*cos(az),q.z+d*sin(el));cam.lookAt(q)}
+function size(){const w=innerWidth,h=innerHeight;RD.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+function stop(){playing=false;$('play').textContent=idx===END?'Повторить':'Пуск'}
+let last=performance.now();
+(function loop(now){const dt=Math.min(now-last,180);last=now;
+ if(playing){acc+=dt*.024*Number($('speed').value);if(acc>=1){idx=Math.min(END,idx+Math.floor(acc));acc%=1;upd();if(idx===END)stop()}}
+ view();RD.render(SC,cam);lab();requestAnimationFrame(loop)})(last);
+function move(a){idx=Math.max(0,Math.min(END,a));stop();upd()}
+$('play').onclick=()=>{if(playing){stop();return}if(idx===END)idx=0;playing=true;$('play').textContent='Пауза';acc=0;upd()};
+$('time').oninput=e=>move(+e.target.value);$('back').onclick=()=>move(idx-1);$('next').onclick=()=>move(idx+1);$('start').onclick=()=>move(0);$('turn').onclick=()=>move(row*SEG+Math.floor(TURN*.55));
+[['pass',23],['swap',60],['end',84]].forEach(([n,v])=>$(n).onclick=()=>move(row*SEG+TURN+Math.max(0,Math.min(NS-1,Math.floor((idx-row*SEG-TURN)/108)))*108+v));
+$('result').onclick=()=>{$('hide').checked=true;setMode(0);az=.12;el=.52;wid=700;tz=50;follow=true;move(END)};
+function setMode(m){mode=m;[['all',0],['red',1],['pur',-1]].forEach(([k,u])=>$(k).classList.toggle('on',m===u));upd()}
+$('all').onclick=()=>setMode(0);$('red').onclick=()=>setMode(1);$('pur').onclick=()=>setMode(-1);
+$('hide').onchange=upd;
+$('vGen').onclick=()=>{az=.404;el=.4;wid=640;tz=60;follow=true};
+$('vNear').onclick=()=>{az=.404;el=.4;wid=178;tz=23;follow=true};
+$('vTop').onclick=()=>{az=0;el=pi/2-.001;wid=751;follow=false;tgt=V3([230,0,0])};
+$('zi').onclick=()=>wid=Math.max(80,wid*.8);$('zo').onclick=()=>wid=Math.min(1500,wid*1.25);
+const pts=new Map();let pd=0,pdist=()=>{const a=[...pts.values()];return Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY)};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);if(pts.size==2)pd=pdist()});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);pts.set(e.pointerId,e);
+ if(pts.size==1){az+=(e.clientX-o.clientX)*.009;el=Math.max(-.2,Math.min(pi/2-.001,el+(e.clientY-o.clientY)*.007))}
+ else{const d=pdist();wid=Math.max(80,Math.min(1500,wid*pd/d));pd=d}});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>pts.delete(e.pointerId)));
+cv.addEventListener('wheel',e=>{e.preventDefault();wid=Math.max(80,Math.min(1500,wid*Math.exp(e.deltaY*.001)))},{passive:false});
+upd();
+</script></body></html>

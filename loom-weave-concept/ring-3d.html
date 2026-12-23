@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Кольцо с катушками на каретке: 3D</title>
+<meta name="claude:search" content="Трёхмерная модель: каретка на рейке едет вдоль ряда вертикальных нитей, на ней зубчатое кольцо с двумя катушками и двумя зазорами для нитей. Кольцо проворачивается на пол-оборота между нитями, два шнура перекрещиваются и охватывают нити спереди и сзади. Можно ехать вперёд и назад, менять число нитей, сторону скрутки и вид: общий, с торца, сверху.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#d8d8d8;--ac:#e8622a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--bd:#3a3a3a}}
+:root[data-theme="dark"]{--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--bd:#3a3a3a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:16px;max-width:980px;margin:0 auto}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--mut)}
+.ctl button,.ctl select{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;height:30px;font-size:13px;cursor:pointer}
+.ctl button.on{border-color:var(--ac);color:var(--ac)}
+.ctl label{display:flex;align-items:center;gap:6px}.ctl b{color:var(--fg);min-width:14px}
+#sl{flex:1;min-width:140px}
+#wrap{width:100%;height:480px;touch-action:none;cursor:grab;border-radius:12px;border:1px solid var(--bd);overflow:hidden;background:#0f2133}
+#rd{margin-top:8px;font-size:13px;color:var(--mut);line-height:1.5}
+</style></head><body>
+<div class="ctl">
+<label>Нитей <input type="range" id="np" min="3" max="6" value="4"><b id="npv">4</b></label>
+<button id="bf">Вперёд</button><button id="bb">Назад</button><button id="bp" class="on">Стоп</button>
+<select id="hd"><option value="1">Скрутка Z</option><option value="-1">Скрутка S</option></select>
+<select id="sp"><option value=".03">Медленно</option><option value=".06" selected>Обычно</option><option value=".12">Быстро</option></select>
+<input type="range" id="sl" min="0" max="1000" value="0">
+</div>
+<div class="ctl"><button id="v1" class="on">Общий вид</button><button id="v2">С торца ряда</button><button id="v3">Сверху</button><span>Вращение: тянуть мышью, масштаб: колёсико</span></div>
+<div id="wrap"></div>
+<div id="rd"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},wrap=$('wrap'),H=480,W=wrap.clientWidth||680;
+var rd=new THREE.WebGLRenderer({antialias:true,alpha:true});rd.setSize(W,H);rd.setPixelRatio(Math.min(devicePixelRatio||1,2));wrap.appendChild(rd.domElement);
+var sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,W/H,.1,200);
+sc.add(new THREE.HemisphereLight(0xffffff,0x556070,1.0));var kl=new THREE.DirectionalLight(0xffffff,1.3);kl.position.set(5,8,9);sc.add(kl);
+var rl=new THREE.DirectionalLight(0xaac8ff,.5);rl.position.set(-6,3,-5);sc.add(rl);
+var root=new THREE.Group();sc.add(root);
+function M(c,m,r){return new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r})}
+var steel=M(0xb4bec9,.9,.3),dark=M(0x2b3440,.5,.5),orange=M(0xf0a840,.2,.5),wood=M(0xc89a62,0,.7),thr=M(0xe4e9ee,0,.7);
+function box(w,h,d,m){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m)}
+function cyx(r,l,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,32),m);o.rotation.z=Math.PI/2;return o}
+function at(o,x,y,z,p){o.position.set(x,y,z);p.add(o);return o}
+var rr=.1,A=.5,Ay=.2,RS=1,RI=1.45,RO=1.72,TH=.22,PITCH=2.5,E=.25,K=8,GAP=.28;
+var S={n:4,h:1,p:0,v:0},x0,xs,xe,cols=[0xe53b3b,0x3fbf5c];
+function stripe(c){var cv=document.createElement('canvas');cv.width=cv.height=64;var x=cv.getContext('2d');x.fillStyle=c;x.fillRect(0,0,64,64);x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=7;
+ for(var k=-2;k<4;k++){x.beginPath();x.moveTo(-10,k*21);x.lineTo(80,k*21+42);x.stroke()}var t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t}
+function ropeMat(c){var t=stripe('#'+('000000'+c.toString(16)).slice(-6));return new THREE.MeshStandardMaterial({map:t,roughness:.85})}
+var mats=[ropeMat(cols[0]),ropeMat(cols[1])],ropes=[0,1].map(function(i){var m=new THREE.Mesh(new THREE.BufferGeometry(),mats[i]);root.add(m);return m}),feeds=[0,1].map(function(i){var m=new THREE.Mesh(new THREE.BufferGeometry(),mats[i]);root.add(m);return m});
+var static_=new THREE.Group();root.add(static_);
+// каретка
+var car=new THREE.Group();root.add(car);
+var ringG=new THREE.Group();car.add(ringG);
+function arc(a0,a1){var sh=new THREE.Shape(),n=24,i,a;for(i=0;i<=n;i++){a=a0+(a1-a0)*i/n;sh[i?'lineTo':'moveTo'](RO*Math.cos(a),RO*Math.sin(a))}
+ for(i=n;i>=0;i--){a=a0+(a1-a0)*i/n;sh.lineTo(RI*Math.cos(a),RI*Math.sin(a))}
+ var g=new THREE.ExtrudeGeometry(sh,{depth:TH,bevelEnabled:false});g.translate(0,0,-TH/2);g.rotateY(Math.PI/2);return new THREE.Mesh(g,M(0x4a5666,.6,.4))}
+var ga=GAP/RO*1.0,hp=Math.PI/2;
+ringG.add(arc(-hp+ga,hp-ga));ringG.add(arc(hp+ga,3*hp-ga));
+for(var t=0;t<360;t+=6){var a=t*Math.PI/180,ok=Math.abs(Math.sin(a))<Math.cos(ga*1.0)||true,nearTop=Math.abs(Math.cos(a))>.0&&false;
+ var gapd=Math.min(Math.abs(((t%180)+180)%180-90),999);if(Math.abs(((t+90)%180)-90)<ga*180/Math.PI+2)continue;
+ var th=box(TH,.16,.1,M(0x2a3340,.5,.5));th.position.set(0,(RO+.06)*Math.cos(a),(RO+.06)*Math.sin(a));th.rotation.x=a;ringG.add(th)}
+// спицы к катушкам и катушки
+function mkSpool(body,cordMat,z){var g=new THREE.Group();at(box(.12,.12,RI-RS-.4),0,0,z>0?(RS+.4+RI)/2:-(RS+.4+RI)/2,ringG);
+ g.position.z=z*RS;ringG.add(g);var sp=new THREE.Group();g.add(sp);
+ var wr=at(cyx(.36,.44,cordMat),0,0,0,sp);at(cyx(.12,.7,dark),0,0,0,sp);
+ [-.26,.26].forEach(function(x){at(cyx(.46,.06,M(body,.4,.4)),x,0,0,sp)});at(box(.1,.14,.1,orange),.3,.4,0,sp);return {sp:sp,wr:wr}}
+var spA=mkSpool(0xa46fd6,mats[0],1),spB=mkSpool(0x1fb5a0,mats[1],-1);
+// опоры, ролики, шестерни, блок
+[1,-1].forEach(function(s){at(box(.22,3.9,.26),0,-1.85,s*2.1,car).material=steel;at(cyx(.15,.22,steel),0,0,s*(RO+.15),car);at(box(.2,.12,.5),0,0,s*1.98,car).material=steel});
+at(box(1.0,.3,4.6),0,-3.75,0,car).material=dark;
+var pins=[[70,0],[110,1],[-90,2]].map(function(q){var a=q[0]*Math.PI/180,g=new THREE.Group();g.position.set(0,1.85*Math.cos(a),1.85*Math.sin(a));car.add(g);
+ at(cyx(.18,.26,orange),0,0,0,g);for(var k=0;k<8;k++){var b=box(.26,.1,.1,orange),aa=k*Math.PI/4;b.position.set(0,.22*Math.cos(aa),.22*Math.sin(aa));b.rotation.x=aa;g.add(b)}return g});
+// рельс и рейка
+at(box(18,.15,.5),0,-4.15,0,root).material=dark;
+for(var x=-9;x<9;x+=.3)at(box(.14,.1,.4),x,-3.98,0,root).material=steel;
+function geom(){var N=S.n;x0=-(N-1)*PITCH/2;xs=x0-PITCH;xe=x0+N*PITCH;
+ while(static_.children.length){var o=static_.children.pop();o.geometry.dispose()}
+ [xs,xe].forEach(function(x){var r=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,7,24),steel);r.position.x=x;static_.add(r)});
+ for(var i=0;i<N;i++)at(new THREE.Mesh(new THREE.BoxGeometry(.12,6.6,.03),thr),x0+i*PITCH,0,0,static_);
+ [3.3,-3.3].forEach(function(y){at(new THREE.Mesh(new THREE.BoxGeometry(xe-xs+1,.3,.5),wood),(xs+xe)/2,y,0,static_)});
+ fit()}
+function fit(){var asp=(wrap.clientWidth||680)/H,span=(S.n+1)*PITCH+3;cam.position.set(0,.5,Math.min(70,Math.max(14,(span/2+2)/(.2867*asp)*1.0)));cam.lookAt(0,-.2,0)}
+function phi(x){return Math.PI*Math.max(0,Math.min(S.n-1,(x-x0)/PITCH))}
+var V=THREE.Vector3;
+function strand(s,xc){var sg=s?-1:1,pts=[],i,f,n=Math.max(1,Math.ceil((xc-xs)/(PITCH/K)));
+ for(f=90;f>=0;f-=30)pts.push(new V(xs-E*Math.sin(f*Math.PI/180),0,sg*A*Math.cos(f*Math.PI/180)));
+ for(i=1;i<=n;i++){var x=xs+(xc-xs)*i/n,p=phi(x);pts.push(new V(x,sg*S.h*Ay*Math.sin(p),sg*A*Math.cos(p)))}
+ return pts}
+function setTube(m,pts,mat){var cv=new THREE.CatmullRomCurve3(pts,false,'centripetal',.3),len=cv.getLength();m.geometry.dispose();m.geometry=new THREE.TubeGeometry(cv,Math.max(8,Math.ceil(len*28)),rr,10,false);mat.map.repeat.set(Math.max(1,len/.5),1)}
+function frame(){
+ var xc=xs+S.p*(xe-xs),ph=phi(xc),h=S.h,f=S.p;
+ car.position.x=xc;ringG.rotation.x=-h*ph;
+ var rw=.36-.17*f;[spA,spB].forEach(function(s,i){s.wr.scale.set(rw/.36,1,rw/.36);s.sp.rotation.x=ph*2*(i?1:-1)});
+ pins.forEach(function(g,k){g.rotation.x=h*ph*6+k*.4});
+ for(var s=0;s<2;s++){var sg=s?-1:1,pts=strand(s,xc);setTube(ropes[s],pts,mats[s]);
+  var head=new V(xc,sg*h*Ay*Math.sin(ph),sg*A*Math.cos(ph)),sp=new V(xc,sg*h*RS*Math.sin(ph),sg*RS*Math.cos(ph));
+  var d=sp.clone().sub(head),L=d.length();feeds[s].geometry.dispose();feeds[s].geometry=new THREE.TubeGeometry(new THREE.LineCurve3(head,sp.clone().addScaledVector(d,-.38/L)),4,rr,8,false);mats[s].map.repeat.set(1,1)}
+ var u=(xc-x0)/PITCH,near=Math.abs(Math.sin(ph))<.14&&u>=-.05&&u<=S.n-.95;
+ $('rd').innerHTML='Поворот кольца: '+(ph/2/Math.PI).toFixed(2)+' оборота  •  Шнура на катушках: '+(100*(1-f)).toFixed(0)+'%<br>'+(u<0||u>S.n-1?'Каретка у штыря: шнуры идут по бокам без пересечения.':near?'Каретка проходит нить: нить проходит сквозь зазор кольца (сверху и снизу), катушки спереди и сзади.':'Между нитями: кольцо проворачивается, шнуры меняются местами и перекрещиваются.')+(S.v<0?' Ход назад: скрутка раскручивается, шнур возвращается на катушки.':'');
+ $('sl').value=Math.round(S.p*1000)}
+function setV(v){S.v=v;$('bf').className=v>0?'on':'';$('bb').className=v<0?'on':'';$('bp').className=v?'':'on'}
+$('np').oninput=function(){S.n=+this.value;$('npv').textContent=this.value;S.p=0;geom()};
+$('hd').onchange=function(){S.h=+this.value};
+$('bf').onclick=function(){setV(1)};$('bb').onclick=function(){setV(-1)};$('bp').onclick=function(){setV(0)};
+$('sl').oninput=function(){setV(0);S.p=this.value/1000};
+var rx=.32,ry=-.62;
+function view(a,b,id){rx=a;ry=b;['v1','v2','v3'].forEach(function(k){$(k).className=k===id?'on':''})}
+$('v1').onclick=function(){view(.32,-.62,'v1')};$('v2').onclick=function(){view(.05,-1.5,'v2')};$('v3').onclick=function(){view(1.45,0,'v3')};
+var dr=false,lx=0,ly=0,el=rd.domElement;root.rotation.set(rx,ry,0);
+el.onpointerdown=function(e){dr=true;lx=e.clientX;ly=e.clientY;el.setPointerCapture(e.pointerId)};el.onpointerup=function(){dr=false};
+el.onpointermove=function(e){if(!dr)return;ry+=(e.clientX-lx)*.01;rx=Math.max(-1.5,Math.min(1.55,rx+(e.clientY-ly)*.01));lx=e.clientX;ly=e.clientY};
+el.addEventListener('wheel',function(e){e.preventDefault();cam.position.z=Math.max(6,Math.min(70,cam.position.z+e.deltaY*.02))},{passive:false});
+window.addEventListener('resize',function(){var w=wrap.clientWidth||680;cam.aspect=w/H;cam.updateProjectionMatrix();rd.setSize(w,H);fit()});
+geom();var last=performance.now();
+(function loop(t){var dt=Math.min(.05,(t-last)/1000);last=t;
+ if(S.v){S.p+=S.v*parseFloat($('sp').value)*dt;if(S.p>=1){S.p=1;setV(0)}if(S.p<=0){S.p=0;setV(0)}}
+ root.rotation.y+=(ry-root.rotation.y)*.12;root.rotation.x+=(rx-root.rotation.x)*.12;
+ frame();rd.render(sc,cam);requestAnimationFrame(loop)})(last);
+})();
+</script>
+</body></html>

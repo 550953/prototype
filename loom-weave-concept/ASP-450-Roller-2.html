@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>АСП-450 · Подвижный ролик</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e4edf5;background:#10171e;font:15px/1.45 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1090px;margin:auto;padding:20px 26px}
+header,.meter,.controls,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.15;margin:6px 0 15px;letter-spacing:-.03em}.k{font-size:11px;font-weight:650;letter-spacing:.14em;color:#99dfce;text-transform:uppercase}
+button{color:#dbe9f0;background:#20313e;border:1px solid #384e5d;border-radius:9px;font:600 14px 'Segoe UI',Arial,sans-serif;padding:9px 14px;cursor:pointer}button:hover{border-color:#9fd7d0}
+button[aria-pressed=true],#run{color:#0e2728;background:#97e3d1;border-color:#97e3d1}#run{min-width:105px}section{border:1px solid #394d5c;border-radius:18px;background:radial-gradient(ellipse at 60% 0%,#304457,#17232e 78%);overflow:hidden}
+svg{display:block;width:100%;margin:auto;max-height:46vh;min-height:220px}text{font:500 17px 'Segoe UI',Arial,sans-serif;fill:#d8e6ed}.ruler{font-size:15px;fill:#ffd39e}
+.meter{padding:10px 24px 12px;border-top:1px solid #405161;background:#192733}
+.meter b{display:block;color:#a3ecda;font-size:21px;font-weight:600}.meter span{font-size:13px;color:#b9c9d6}
+nav{justify-content:flex-start;gap:5px;margin:12px 0;flex-wrap:wrap}
+.controls{margin:14px 0 10px}input{flex:1;min-width:80px;accent-color:#94e4d3;cursor:pointer}output{color:#ffe0b0;min-width:60px;text-align:right}
+p{margin:7px 0;color:#bacbd7}#status{color:#f5f7fb;font-size:16px;font-weight:550;min-height:1.6em}
+footer{padding-top:10px;margin-top:12px;border-top:1px solid #354858;font-size:13px;color:#a6bbc9}
+@media(max-width:640px){main{padding:14px}svg{min-height:155px}button{font-size:12px;padding:8px}#run{min-width:80px}.meter{padding:8px 10px;gap:6px}.meter b{font-size:16px}.meter span{font-size:11px}.controls{gap:4px}body,#status{font-size:14px}nav button{flex-grow:1}}
+</style></head>
+<body><main><header><div><div class="k">АСП-450 · проверка идеи</div><h1>Кассета с подвижным роликом</h1></div><button id="run">Пауза</button></header>
+<section>
+<svg viewBox="0 0 980 408" role="img" aria-label="Лента идёт с катушки вниз через тормоз, огибает подвижный ролик и возвращается к направляющей. Пружина тянет ролик вправо.">
+<defs>
+ <linearGradient id="alu" x2="0" y2="1"><stop stop-color="#f6fbfb"/><stop offset=".48" stop-color="#91a8ba"/><stop offset="1" stop-color="#526d80"/></linearGradient>
+ <radialGradient id="roll"><stop stop-color="#811f45"/><stop offset=".8" stop-color="#e04165"/><stop offset="1" stop-color="#a42e4e"/></radialGradient>
+ <linearGradient id="rope"><stop stop-color="#85766a"/><stop offset=".5" stop-color="#f9f2da"/><stop offset="1" stop-color="#978677"/></linearGradient>
+ <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#7993ad" stroke-opacity=".09"/></pattern>
+</defs>
+<rect width="980" height="408" fill="url(#grid)"/>
+<path d="M74 66V319" stroke="#958d81" stroke-width="14" stroke-linecap="round"/><path d="M74 65V318" stroke="#fff1d2" stroke-width="7" stroke-dasharray="5 6" opacity=".8"/>
+<text x="23" y="41">Основа</text>
+<path d="M6 306Q40 308 74 289" fill="none" stroke="#c28cca" stroke-width="9"/>
+<g id="body">
+ <rect x="0" y="27" width="499" height="310" rx="22" fill="#192834" stroke="#6b8494" stroke-width="2"/>
+ <g fill="#8198a6"><circle cx="15" cy="42" r="4"/><circle cx="484" cy="42" r="4"/><circle cx="15" cy="322" r="4"/><circle cx="484" cy="322" r="4"/></g>
+ <circle cx="199" cy="128" r="86" fill="url(#roll)" stroke="#ff9aa6" stroke-width="2"/>
+ <g id="turn"><g id="coils"></g><path d="M199 128V43" stroke="#ffe0a6" stroke-width="5"/><circle cx="199" cy="50" r="6" fill="#ffcc78"/></g>
+ <circle cx="199" cy="128" r="21" fill="url(#alu)" stroke="#111b24" stroke-width="4"/><circle cx="199" cy="128" r="10" fill="#172230"/>
+ <text x="324" y="81">Шпуля</text><path d="M283 93l25-18h9" fill="none" stroke="#92b3c9"/>
+ <text x="23" y="167">Тормоз</text><g transform="translate(0 36)"><path d="M40 166H134" stroke="#73899c" stroke-width="8"/><rect x="40" y="151" width="14" height="30" fill="url(#alu)" rx="3"/>
+ <rect x="94" y="152" width="15" height="28" fill="#ffa95a" rx="4"/><rect x="117" y="152" width="16" height="28" fill="#ffbc72" rx="4"/></g>
+ <path d="M154 268H467" fill="none" stroke="#435361" stroke-width="10" stroke-linecap="round"/>
+ <path d="M154 268H467" fill="none" stroke="#748893" stroke-width="2"/>
+ <path id="spring" fill="none" stroke="#baced9" stroke-width="3.5" stroke-linejoin="round"/>
+ <rect x="460" y="249" width="10" height="38" rx="4" fill="url(#alu)"/>
+ <text x="326" y="200">Пружина</text><path d="M373 208L408 251" fill="none" stroke="#92b3c9"/>
+ <rect id="limit" y="239" height="58" width="3" rx="1" fill="#ffcb76"/>
+ <g id="wheel"><circle r="19" fill="#e89c42" stroke="#ffd398" stroke-width="2"/><path d="M-18 0H18M0-18V18" stroke="#996430" stroke-width="4"/><circle r="7" fill="#192834" stroke="url(#alu)" stroke-width="3"/></g>
+ <path id="tape" stroke="#fa4b70" fill="none" stroke-width="7" stroke-linejoin="round"/>
+ <path id="throw" stroke="#ffcb76" stroke-width="1.5" fill="none"/>
+ <text x="178" y="357" class="ruler">Ход ролика</text>
+</g>
+<path d="M89 289C63 303 50 280 78 279L89 289" fill="none" stroke="#fa4b70" stroke-width="7"/>
+</svg>
+<div class="meter"><div><span>Ролик сместился</span><b id="travel"></b></div><div><span>Запас в петле</span><b id="stored"></b></div><div><span>Шпуля отдала</span><b id="issued"></b></div></div>
+</section>
+<nav><button>Выбрать слабину</button><button>Вернуть запас</button><button>Подать с катушки</button></nav>
+<div class="controls"><label for="stroke">Доступный ход</label><input id="stroke" type="range" min="10" max="36" step=".5" value="28"><output id="mm"></output></div>
+<p id="status"></p><p id="result"></p>
+<footer>Условная схема по ролику. Два параллельных участка ленты меняют длину одновременно. Для запаса 55,24 мм по траекториям V11 идеальный ход составляет 27,62 мм. Габариты корпуса, силу пружины, трение и растяжение ткани здесь не рассчитываем. Тормоз и ролик нужно испытать отдельно.</footer>
+</main><script>
+const el=id=>document.getElementById(id),set=(id,key,v)=>el(id).setAttribute(key,v),fmt=v=>v.toFixed(1).replace('.',',')+' мм',tab=[...document.querySelectorAll('nav button')];
+const span=55.24,scale=4.2;
+for(let i=14;i<86;i+=3.8)el('coils').insertAdjacentHTML('beforeend','<circle cx="199" cy="128" r="'+i+'" stroke="#6e1839" stroke-opacity=".48" fill="none"/>');
+let time=0,stamp=0,play=true,done=false;
+const ease=x=>x*x*(3-2*x);
+function show(){
+ const L=+el('stroke').value,phase=time<4?0:time<8?1:2;
+ const slack=phase===0?span*ease(time/4):phase===1?span*(1-ease((time-4)/4)):0;
+ const newTape=phase===2?18*ease(Math.min((time-8)/3,1)):0;
+ const d=Math.min(slack/2,L),left=slack-2*d,X=365+(newTape-slack)*scale,R=165+d*scale;
+ const end=165+L*scale;
+ set('body','transform','translate('+X+',0)');
+ set('turn','transform','rotate('+(-newTape*scale/86*180/Math.PI)+' 199 128)');
+ set('limit','x',end);
+ set('throw','d','M165 311v9m0-4.5H'+end+'m0-4.5v9');
+ const turn=(newTape-d)*scale/21*180/Math.PI;
+ set('wheel','transform','translate('+R+' 268) rotate('+turn+')');
+ const tip=89-X,mid=tip/2;
+ // Quadratic sag of the loose section with arc length equal to the surplus.
+ let lo=0,hi=300;
+ if(left>.0001)for(let k=0;k<22;k++){
+   const h=(lo+hi)/2,t=2*h/(-tip);
+   const length=-tip*.5*(Math.sqrt(1+t*t)+Math.asinh(t)/t);
+   if(length<-tip+left*scale)lo=h;else hi=h
+ }
+ const drop=lo;
+ set('tape','d','M113 128V226Q113 247 134 247H'+R+'a21 21 0 0 1 0 42H0Q'+mid+' '+(289+drop)+' '+tip+' 289');
+ let spring='M'+(R+3)+' 268H'+(R+25);for(let i=0;i<27;i++)spring+=' L'+(R+32+(450-R-32)*i/26)+' '+(i===0||i===26?268:i%2?258:278);
+ set('spring','d',spring+' H465');
+ for(const [id,v] of Object.entries({travel:d,stored:2*d,issued:newTape,mm:L}))el(id).textContent=fmt(v);
+ tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===phase)));
+ el('status').textContent=left>.001?'Ролик у упора. Осталось '+fmt(left)+' слабины.':['Кассета приближается. Пружина тянет ролик вправо, шпуля стоит.','Кассета отходит. Ролик возвращает запас, шпуля пока стоит.','Запас исчерпан. Лента проходит через тормоз и сматывается со шпули.'][phase];
+ const ok=2*L>=span;
+ el('result').style.color=ok?'#94dfce':'#ffc489';
+ el('result').textContent='Вместимость петли '+fmt(2*L)+'. '+(ok?'Остаётся '+(L-span/2).toFixed(2).replace('.',',')+' мм хода до упора.':'При максимальной слабине останется '+fmt(span-2*L)+' ленты.');
+}
+function go(){el('run').textContent=play?'Пауза':done?'Повторить':'Продолжить'}
+function tick(now){
+ if(!play||document.hidden){stamp=0;return}
+ if(stamp)time+=Math.min(.1,(now-stamp)*.001);stamp=now;
+ if(time>=11){time=11;play=false;done=true;go()}
+ show();if(play)requestAnimationFrame(tick)
+}
+el('run').onclick=()=>{if(done){time=0;done=false}play=!play;stamp=0;go();if(play)requestAnimationFrame(tick)};
+tab.forEach((b,i)=>b.onclick=()=>{time=[3.98,6,9.6][i];play=false;done=false;stamp=0;go();show()});
+el('stroke').oninput=show;
+document.onvisibilitychange=()=>{stamp=0;if(!document.hidden&&play)requestAnimationFrame(tick)};
+show();if(!document.hidden)requestAnimationFrame(tick);
+</script></body></html>
